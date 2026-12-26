@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Cat, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
 import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
@@ -394,12 +394,6 @@ export default function App() {
     year: 'numeric',
   });
 
-  const cycleThemeQuick = () => {
-    const idx = allThemes.findIndex((t) => t.id === data.settings.themeId);
-    const next = allThemes[(idx + 1) % allThemes.length];
-    updateSettings({ themeId: next.id, autoSystemTheme: false });
-  };
-
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-bg text-text shadow-popover">
       <ConfettiBurst triggerKey={confettiKey} />
@@ -462,27 +456,6 @@ export default function App() {
                   Today
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => updateSettings({ petEnabled: !data.settings.petEnabled })}
-                title={data.settings.petEnabled ? 'Hide Bagira' : 'Show Bagira'}
-                aria-label={data.settings.petEnabled ? 'Hide Bagira cat' : 'Show Bagira cat'}
-                className={`rounded-md p-1 transition ${
-                  data.settings.petEnabled
-                    ? 'bg-accent-soft text-accent'
-                    : 'text-muted hover:bg-surface-2 hover:text-text'
-                }`}
-              >
-                <Cat className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={cycleThemeQuick}
-                title="Switch theme"
-                className="flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-surface-2"
-              >
-                <span className="h-3 w-3 rounded-full bg-accent ring-2 ring-accent/25" />
-              </button>
               <button
                 type="button"
                 onClick={() => setView('settings')}

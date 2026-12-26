@@ -75,7 +75,9 @@ export function SettingsView({
               <div className="leading-tight">
                 <div className="text-[12px] font-medium text-text">Bagira cat companion</div>
                 <div className="text-[10px] text-muted">
-                  🐟 {treats} treat{treats === 1 ? '' : 's'} fed · pick style :3
+                  {settings.petEnabled
+                    ? `🐟 ${treats} treat${treats === 1 ? '' : 's'} fed · pick style :3`
+                    : 'Off — turn on to hang out with Bagira'}
                 </div>
               </div>
             </div>
@@ -88,39 +90,37 @@ export function SettingsView({
             />
           </div>
 
-          <div
-            className={`grid grid-cols-2 gap-1.5 transition-opacity ${
-              settings.petEnabled ? 'opacity-100' : 'opacity-40'
-            }`}
-          >
-            {BAGIRA_STYLES.map((opt) => {
-              const selected = settings.petStyle === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onChange({ petStyle: opt.id, petEnabled: true })}
-                  aria-label={`Choose ${opt.label} Bagira style`}
-                  className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
-                    selected
-                      ? 'border-accent bg-accent-soft text-accent'
-                      : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
-                  }`}
-                >
-                  <img
-                    src={opt.src}
-                    alt={opt.label}
-                    draggable={false}
-                    className="h-8 w-8 object-contain"
-                    style={{
-                      imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
-                    }}
-                  />
-                  <span className="text-[11px] font-medium">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {settings.petEnabled && (
+            <div className="grid grid-cols-2 gap-1.5">
+              {BAGIRA_STYLES.map((opt) => {
+                const selected = settings.petStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChange({ petStyle: opt.id })}
+                    aria-label={`Choose ${opt.label} Bagira style`}
+                    className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
+                      selected
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
+                    }`}
+                  >
+                    <img
+                      src={opt.src}
+                      alt={opt.label}
+                      draggable={false}
+                      className="h-8 w-8 object-contain"
+                      style={{
+                        imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
+                      }}
+                    />
+                    <span className="text-[11px] font-medium">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Themes */}

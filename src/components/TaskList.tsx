@@ -25,6 +25,7 @@ export function TaskList({
   isPastDay,
 }: TaskListProps) {
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [menuUpward, setMenuUpward] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [poppedId, setPoppedId] = useState<string | null>(null);
@@ -165,7 +166,19 @@ export function TaskList({
               )}
               <button
                 type="button"
-                onClick={() => setMenuOpenId(menuOpenId === task.id ? null : task.id)}
+                onClick={(e) => {
+                  if (menuOpenId === task.id) {
+                    setMenuOpenId(null);
+                    return;
+                  }
+                  const btnRect = e.currentTarget.getBoundingClientRect();
+                  const scrollParent = e.currentTarget.closest('.k-scroll');
+                  const parentBottom = scrollParent
+                    ? scrollParent.getBoundingClientRect().bottom
+                    : window.innerHeight;
+                  setMenuUpward(parentBottom - btnRect.bottom < 175);
+                  setMenuOpenId(task.id);
+                }}
                 className="rounded p-1 text-muted transition hover:bg-surface hover:text-text"
                 aria-label="Task actions"
               >
@@ -174,7 +187,9 @@ export function TaskList({
 
               {menuOpenId === task.id && (
                 <div
-                  className="animate-k-fade-up absolute right-0 top-6 z-30 w-36 rounded-xl border border-border bg-surface p-1 text-[11px] shadow-popover"
+                  className={`animate-k-fade-up absolute right-0 z-30 w-36 rounded-xl border border-border bg-surface p-1 text-[11px] shadow-popover ${
+                    menuUpward ? 'bottom-6' : 'top-6'
+                  }`}
                   onMouseLeave={() => setMenuOpenId(null)}
                 >
                   <button
