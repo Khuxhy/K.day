@@ -1,4 +1,4 @@
-import { ArrowLeft, Cat, Download, FolderOpen, Palette, Upload } from 'lucide-react';
+import { ArrowLeft, Cat, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
 import { isTauri, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
 import type { AppData, Settings, ThemeDefinition } from '../types';
@@ -10,6 +10,7 @@ interface SettingsViewProps {
   data: AppData;
   onChange: (patch: Partial<Settings>) => void;
   onImportData: (imported: AppData) => void;
+  onReloadThemes: () => void;
   onBack: () => void;
 }
 
@@ -20,6 +21,7 @@ export function SettingsView({
   data,
   onChange,
   onImportData,
+  onReloadThemes,
   onBack,
 }: SettingsViewProps) {
   const desktop = isTauri();
@@ -349,6 +351,13 @@ export function SettingsView({
                 <Palette className="h-3.5 w-3.5 text-muted" /> Themes folder
               </button>
             </div>
+            <button
+              type="button"
+              onClick={onReloadThemes}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
+            >
+              <RefreshCw className="h-3 w-3 text-muted" /> Reload custom themes
+            </button>
           </section>
         )}
       </div>

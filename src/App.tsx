@@ -90,6 +90,13 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
+  // Clean up undo toast timer on unmount
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    };
+  }, []);
+
   // Apply active theme + react to OS dark/light changes
   useEffect(() => {
     const apply = () => {
@@ -198,74 +205,73 @@ export default function App() {
   };
 
   const toggleTask = (taskId: string) => {
-    setData((prev) => {
-      let earnedNewTreat = false;
-      const nextTasks = prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const nextCompleted = !t.completed;
-        if (nextCompleted && !t.treatAwarded) {
-          earnedNewTreat = true;
-        }
-        return {
-          ...t,
-          completed: nextCompleted,
-          completedAt: nextCompleted ? new Date().toISOString() : null,
-          treatAwarded: t.treatAwarded || nextCompleted,
-        };
-      });
+    const target = data.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    const nextCompleted = !target.completed;
+    const earnedNewTreat = nextCompleted && !target.treatAwarded;
 
-      const toggled = nextTasks.find((t) => t.id === taskId);
-      let nextTreats = prev.petTreats ?? 0;
-      let finalTasks = nextTasks;
+    const nextTasks = data.tasks.map((t) => {
+      if (t.id !== taskId) return t;
+      return {
+        ...t,
+        completed: nextCompleted,
+        completedAt: nextCompleted ? new Date().toISOString() : null,
+        treatAwarded: t.treatAwarded || nextCompleted,
+      };
+    });
 
-      if (toggled?.completed) {
-        // Count strictly once per task, while Bagira still enjoys the treat animation every time!
-        if (earnedNewTreat) {
-          nextTreats += 1;
-        }
+    let finalTasks = nextTasks;
+    let nextTreats = data.petTreats ?? 0;
 
-        // Auto-schedule next occurrence for recurring tasks (avoid duplicates)
-        if (toggled.recurrence && toggled.date) {
-          const nextDate = getNextOccurrence(toggled.date, toggled.recurrence);
-          const alreadyExists = nextTasks.some(
-            (t) =>
-              !t.completed &&
-              t.date === nextDate &&
-              t.title === toggled.title &&
-              t.recurrence === toggled.recurrence,
-          );
-          if (!alreadyExists) {
-            finalTasks = [
-              ...nextTasks,
-              {
-                id: makeId(),
-                title: toggled.title,
-                date: nextDate,
-                time: toggled.time,
-                recurrence: toggled.recurrence,
-                completed: false,
-                completedAt: null,
-                carryCount: 0,
-                originalDate: nextDate,
-                createdAt: new Date().toISOString(),
-              },
-            ];
-          }
-        }
-
-        const dayList = finalTasks.filter((t) => t.date === toggled.date);
-        const allCleared = dayList.length > 0 && dayList.every((t) => t.completed);
-        if (allCleared && toggled.date === todayKey) {
-          setConfettiKey((k) => k + 1);
-          if (prev.settings.soundEnabled) playAllDoneSound();
-        } else {
-          setCheckPulse((k) => k + 1);
-          if (prev.settings.soundEnabled) playCheckSound();
-        }
+    if (nextCompleted) {
+      if (earnedNewTreat) {
+        nextTreats += 1;
       }
 
-      return { ...prev, tasks: finalTasks, petTreats: nextTreats };
-    });
+      // Auto-schedule next occurrence for recurring tasks (avoid duplicates)
+      if (target.recurrence && target.date) {
+        const nextDate = getNextOccurrence(target.date, target.recurrence);
+        const alreadyExists = nextTasks.some(
+          (t) =>
+            !t.completed &&
+            t.date === nextDate &&
+            t.title === target.title &&
+            t.recurrence === target.recurrence,
+        );
+        if (!alreadyExists) {
+          finalTasks = [
+            ...nextTasks,
+            {
+              id: makeId(),
+              title: target.title,
+              date: nextDate,
+              time: target.time,
+              recurrence: target.recurrence,
+              completed: false,
+              completedAt: null,
+              carryCount: 0,
+              originalDate: nextDate,
+              createdAt: new Date().toISOString(),
+            },
+          ];
+        }
+      }
+    }
+
+    setData((prev) => ({ ...prev, tasks: finalTasks, petTreats: nextTreats }));
+
+    // Trigger celebration/sound outside state updater so StrictMode never double-fires
+    if (nextCompleted) {
+      const dayList = finalTasks.filter((t) => t.date === target.date);
+      const allCleared = dayList.length > 0 && dayList.every((t) => t.completed);
+      if (allCleared && target.date === todayKey) {
+        setConfettiKey((k) => k + 1);
+        if (data.settings.soundEnabled) playAllDoneSound();
+      } else {
+        setCheckPulse((k) => k + 1);
+        if (data.settings.soundEnabled) playCheckSound();
+      }
+    }
   };
 
   const editTaskTitle = (taskId: string, title: string) => {
@@ -402,6 +408,11 @@ export default function App() {
     year: 'numeric',
   });
 
+  const reloadCustomThemes = async () => {
+    const extras = await loadCustomThemes();
+    setCustomThemes(extras);
+  };
+
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-bg text-text shadow-popover">
       <ConfettiBurst triggerKey={confettiKey} />
@@ -426,6 +437,7 @@ export default function App() {
           data={data}
           onChange={updateSettings}
           onImportData={importData}
+          onReloadThemes={reloadCustomThemes}
           onBack={() => setView('main')}
         />
       ) : (

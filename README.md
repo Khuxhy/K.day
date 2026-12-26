@@ -2,6 +2,8 @@
 
 A tiny, minimal, fun **menu bar / system tray calendar** and daily to-do utility you can download straight from GitHub. No Dock icon, no accounts, no cloud—just your day, tucked quietly at the top (macOS) or bottom-right (Windows/Linux) of your screen.
 
+![k.day preview with Bagira in loaf mode](docs/preview.png)
+
 ## Download
 
 Get the latest prebuilt desktop app in one click from GitHub Releases:
