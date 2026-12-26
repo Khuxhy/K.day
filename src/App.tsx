@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
+import { Cat, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
 import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
@@ -360,6 +360,19 @@ export default function App() {
                   Today
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => updateSettings({ petEnabled: !data.settings.petEnabled })}
+                title={data.settings.petEnabled ? 'Hide Bagira' : 'Show Bagira'}
+                aria-label={data.settings.petEnabled ? 'Hide Bagira cat' : 'Show Bagira cat'}
+                className={`rounded-md p-1 transition ${
+                  data.settings.petEnabled
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-muted hover:bg-surface-2 hover:text-text'
+                }`}
+              >
+                <Cat className="h-3.5 w-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={cycleThemeQuick}

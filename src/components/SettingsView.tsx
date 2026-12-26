@@ -1,4 +1,4 @@
-import { ArrowLeft, FolderOpen, Palette } from 'lucide-react';
+import { ArrowLeft, Cat, FolderOpen, Palette } from 'lucide-react';
 import { isTauri, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
 import type { Settings, ThemeDefinition } from '../types';
 
@@ -27,6 +27,26 @@ export function SettingsView({ settings, themes, onChange, onBack }: SettingsVie
       </div>
 
       <div className="k-scroll flex-1 space-y-4 overflow-y-auto px-3 py-3 text-[12px]">
+        {/* Bagira Companion (front and center!) */}
+        <section className="flex items-center justify-between rounded-xl border border-border bg-surface px-2.5 py-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <Cat className="h-4 w-4" />
+            </span>
+            <div className="leading-tight">
+              <div className="text-[12px] font-medium text-text">Bagira cat companion</div>
+              <div className="text-[10px] text-muted">Black Persian cat that roams &amp; chats :3</div>
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.petEnabled}
+            aria-label="Bagira cat companion"
+            onChange={(e) => onChange({ petEnabled: e.target.checked })}
+            className="h-4 w-4 cursor-pointer accent-[var(--k-accent)]"
+          />
+        </section>
+
         {/* Themes */}
         <section>
           <div className="mb-2 flex items-center justify-between">
@@ -173,16 +193,6 @@ export function SettingsView({ settings, themes, onChange, onBack }: SettingsVie
               type="checkbox"
               checked={settings.showTrayProgress}
               onChange={(e) => onChange({ showTrayProgress: e.target.checked })}
-              className="accent-[var(--k-accent)]"
-            />
-          </label>
-
-          <label className="flex cursor-pointer items-center justify-between">
-            <span>Bagira pet companion</span>
-            <input
-              type="checkbox"
-              checked={settings.petEnabled}
-              onChange={(e) => onChange({ petEnabled: e.target.checked })}
               className="accent-[var(--k-accent)]"
             />
           </label>
