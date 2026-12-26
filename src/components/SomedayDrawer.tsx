@@ -37,8 +37,8 @@ export function SomedayDrawer({
       </button>
 
       {open && (
-        <div className="animate-k-fade-up mt-2 space-y-1.5">
-          <div className="max-h-24 space-y-1 overflow-y-auto k-scroll pr-0.5">
+        <div className="animate-k-fade-up mt-1.5 space-y-1">
+          <div className="max-h-[82px] space-y-1 overflow-y-auto k-scroll pr-0.5">
             {tasks.length === 0 ? (
               <p className="py-1 text-[11px] text-muted">Undated ideas live here. Drag any to a date.</p>
             ) : (

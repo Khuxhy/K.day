@@ -12,6 +12,7 @@ import {
   addDays,
   formatDayHeading,
   getNextMonday,
+  getNextOccurrence,
   getTodayKey,
   parseDateKey,
   parseTaskInput,
@@ -53,6 +54,8 @@ export default function App() {
   const [stickerOpen, setStickerOpen] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
   const [checkPulse, setCheckPulse] = useState(0);
+  const [undoState, setUndoState] = useState<{ task: Task; index: number } | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const allThemes = useMemo(() => [...BUILTIN_THEMES, ...customThemes], [customThemes]);
@@ -177,6 +180,7 @@ export default function App() {
       title: parsed.title,
       date: parsed.date,
       time: parsed.time,
+      recurrence: parsed.recurrence,
       completed: false,
       completedAt: null,
       carryCount: 0,
@@ -207,9 +211,41 @@ export default function App() {
 
       const toggled = nextTasks.find((t) => t.id === taskId);
       let nextTreats = prev.petTreats ?? 0;
+      let finalTasks = nextTasks;
+
       if (toggled?.completed) {
         nextTreats += 1;
-        const dayList = nextTasks.filter((t) => t.date === toggled.date);
+
+        // Auto-schedule next occurrence for recurring tasks (avoid duplicates)
+        if (toggled.recurrence && toggled.date) {
+          const nextDate = getNextOccurrence(toggled.date, toggled.recurrence);
+          const alreadyExists = nextTasks.some(
+            (t) =>
+              !t.completed &&
+              t.date === nextDate &&
+              t.title === toggled.title &&
+              t.recurrence === toggled.recurrence,
+          );
+          if (!alreadyExists) {
+            finalTasks = [
+              ...nextTasks,
+              {
+                id: makeId(),
+                title: toggled.title,
+                date: nextDate,
+                time: toggled.time,
+                recurrence: toggled.recurrence,
+                completed: false,
+                completedAt: null,
+                carryCount: 0,
+                originalDate: nextDate,
+                createdAt: new Date().toISOString(),
+              },
+            ];
+          }
+        }
+
+        const dayList = finalTasks.filter((t) => t.date === toggled.date);
         const allCleared = dayList.length > 0 && dayList.every((t) => t.completed);
         if (allCleared && toggled.date === todayKey) {
           setConfettiKey((k) => k + 1);
@@ -220,7 +256,7 @@ export default function App() {
         }
       }
 
-      return { ...prev, tasks: nextTasks, petTreats: nextTreats };
+      return { ...prev, tasks: finalTasks, petTreats: nextTreats };
     });
   };
 
@@ -275,7 +311,55 @@ export default function App() {
   };
 
   const deleteTask = (taskId: string) => {
-    setData((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => t.id !== taskId) }));
+    setData((prev) => {
+      const idx = prev.tasks.findIndex((t) => t.id === taskId);
+      if (idx === -1) return prev;
+      const removed = prev.tasks[idx];
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      setUndoState({ task: removed, index: idx });
+      undoTimerRef.current = window.setTimeout(() => setUndoState(null), 4500);
+      return { ...prev, tasks: prev.tasks.filter((t) => t.id !== taskId) };
+    });
+  };
+
+  const undoDelete = () => {
+    if (!undoState) return;
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    const { task, index } = undoState;
+    setData((prev) => {
+      if (prev.tasks.some((t) => t.id === task.id)) return prev;
+      const next = [...prev.tasks];
+      next.splice(Math.min(index, next.length), 0, task);
+      return { ...prev, tasks: next };
+    });
+    setUndoState(null);
+  };
+
+  const reorderTask = (fromId: string, toId: string) => {
+    setData((prev) => {
+      const fromIdx = prev.tasks.findIndex((t) => t.id === fromId);
+      const toIdx = prev.tasks.findIndex((t) => t.id === toId);
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
+      const next = [...prev.tasks];
+      const [moved] = next.splice(fromIdx, 1);
+      // If dragging from Someday or another day onto a task in selectedDate, move its date cleanly
+      moved.date = prev.tasks[toIdx].date;
+      next.splice(toIdx, 0, moved);
+      return { ...prev, tasks: next };
+    });
+  };
+
+  const importData = (imported: AppData) => {
+    const mergedSettings = { ...DEFAULT_SETTINGS, ...(imported.settings ?? {}) };
+    if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
+      mergedSettings.petStyle = 'chibi';
+    }
+    setData({
+      tasks: imported.tasks,
+      dayMeta: imported.dayMeta ?? {},
+      settings: mergedSettings,
+      petTreats: typeof imported.petTreats === 'number' ? imported.petTreats : 0,
+    });
   };
 
   const setSticker = (dateKey: string, sticker: string | undefined) => {
@@ -337,7 +421,9 @@ export default function App() {
           settings={data.settings}
           themes={allThemes}
           treats={data.petTreats ?? 0}
+          data={data}
           onChange={updateSettings}
+          onImportData={importData}
           onBack={() => setView('main')}
         />
       ) : (
@@ -490,9 +576,26 @@ export default function App() {
                 onSnooze={snoozeTask}
                 onCarryToToday={(id) => moveTaskToDate(id, todayKey, true)}
                 onDelete={deleteTask}
+                onReorder={reorderTask}
                 isPastDay={selectedDate < todayKey}
               />
             </div>
+
+            {/* Undo delete toast */}
+            {undoState && (
+              <div className="animate-k-fade-up mb-1.5 flex items-center justify-between rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] text-text shadow-sm">
+                <span className="truncate pr-2 text-muted">
+                  Removed &ldquo;{undoState.task.title}&rdquo;
+                </span>
+                <button
+                  type="button"
+                  onClick={undoDelete}
+                  className="shrink-0 font-semibold text-accent hover:underline"
+                >
+                  Undo
+                </button>
+              </div>
+            )}
 
             {/* Quick Add */}
             <form
@@ -512,17 +615,21 @@ export default function App() {
                   className="w-full bg-transparent text-[12px] text-text placeholder:text-muted outline-none"
                 />
               </div>
-              {parsedPreview && (parsedPreview.date !== selectedDate || parsedPreview.time) && (
-                <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-accent">
-                  <span>
-                    →{' '}
-                    {parsedPreview.date === null
-                      ? 'Someday'
-                      : formatDayHeading(parsedPreview.date, todayKey)}
-                    {parsedPreview.time ? ` at ${parsedPreview.time}` : ''}
-                  </span>
-                </div>
-              )}
+              {parsedPreview &&
+                (parsedPreview.date !== selectedDate ||
+                  parsedPreview.time ||
+                  parsedPreview.recurrence) && (
+                  <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-accent">
+                    <span>
+                      →{' '}
+                      {parsedPreview.date === null
+                        ? 'Someday'
+                        : formatDayHeading(parsedPreview.date, todayKey)}
+                      {parsedPreview.time ? ` at ${parsedPreview.time}` : ''}
+                      {parsedPreview.recurrence ? ` · ↻ ${parsedPreview.recurrence}` : ''}
+                    </span>
+                  </div>
+                )}
             </form>
           </div>
 

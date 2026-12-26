@@ -10,6 +10,8 @@ pub struct Task {
     pub title: String,
     pub date: Option<String>,
     pub time: Option<String>,
+    #[serde(default)]
+    pub recurrence: Option<String>,
     pub completed: bool,
     pub completed_at: Option<String>,
     pub carry_count: u32,

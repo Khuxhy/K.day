@@ -1,3 +1,5 @@
+export type TaskRecurrence = 'daily' | 'weekdays' | 'weekly';
+
 export interface Task {
   id: string;
   title: string;
@@ -5,6 +7,8 @@ export interface Task {
   date: string | null;
   /** Optional HH:mm (24h) reminder time */
   time: string | null;
+  /** Optional automatic recurrence rule */
+  recurrence?: TaskRecurrence | null;
   completed: boolean;
   completedAt: string | null;
   carryCount: number;

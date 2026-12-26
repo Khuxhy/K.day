@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Clock, MoreHorizontal, Trash2, CalendarPlus, ArrowRight, Pencil } from 'lucide-react';
+import { Check, Clock, MoreHorizontal, Trash2, CalendarPlus, ArrowRight, Pencil, Repeat } from 'lucide-react';
 import type { Task } from '../types';
 
 interface TaskListProps {
@@ -10,6 +10,7 @@ interface TaskListProps {
   onSnooze: (taskId: string, mode: 'tomorrow' | 'next-monday' | 'someday') => void;
   onCarryToToday: (taskId: string) => void;
   onDelete: (taskId: string) => void;
+  onReorder: (fromId: string, toId: string) => void;
   isPastDay: boolean;
 }
 
@@ -20,12 +21,14 @@ export function TaskList({
   onSnooze,
   onCarryToToday,
   onDelete,
+  onReorder,
   isPastDay,
 }: TaskListProps) {
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [poppedId, setPoppedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   if (tasks.length === 0) {
     return (
@@ -50,7 +53,26 @@ export function TaskList({
               e.dataTransfer.setData('text/plain', task.id);
               e.dataTransfer.effectAllowed = 'move';
             }}
-            className="group relative flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface-2/80"
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverId !== task.id) setDragOverId(task.id);
+            }}
+            onDragLeave={() => {
+              if (dragOverId === task.id) setDragOverId(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const fromId = e.dataTransfer.getData('text/plain');
+              setDragOverId(null);
+              if (fromId && fromId !== task.id) {
+                onReorder(fromId, task.id);
+              }
+            }}
+            onDragEnd={() => setDragOverId(null)}
+            className={`group relative flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface-2/80 ${
+              dragOverId === task.id ? 'ring-1 ring-accent bg-accent-soft/40' : ''
+            }`}
           >
             <button
               type="button"
@@ -103,12 +125,18 @@ export function TaskList({
                 </div>
               )}
 
-              {(task.time || task.carryCount > 0 || stale) && (
+              {(task.time || task.recurrence || task.carryCount > 0 || stale) && (
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
                   {task.time && (
                     <span className="inline-flex items-center gap-0.5 text-muted">
                       <Clock className="h-2.5 w-2.5" />
                       {task.time}
+                    </span>
+                  )}
+                  {task.recurrence && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-accent-soft px-1 py-px text-accent">
+                      <Repeat className="h-2.5 w-2.5" />
+                      {task.recurrence}
                     </span>
                   )}
                   {task.carryCount > 0 && (

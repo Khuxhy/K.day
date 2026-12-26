@@ -1,18 +1,54 @@
-import { ArrowLeft, Cat, FolderOpen, Palette } from 'lucide-react';
+import { ArrowLeft, Cat, Download, FolderOpen, Palette, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
 import { isTauri, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
-import type { Settings, ThemeDefinition } from '../types';
+import type { AppData, Settings, ThemeDefinition } from '../types';
 
 interface SettingsViewProps {
   settings: Settings;
   themes: ThemeDefinition[];
   treats: number;
+  data: AppData;
   onChange: (patch: Partial<Settings>) => void;
+  onImportData: (imported: AppData) => void;
   onBack: () => void;
 }
 
-export function SettingsView({ settings, themes, treats, onChange, onBack }: SettingsViewProps) {
+export function SettingsView({
+  settings,
+  themes,
+  treats,
+  data,
+  onChange,
+  onImportData,
+  onBack,
+}: SettingsViewProps) {
   const desktop = isTauri();
+
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `k-day-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as AppData;
+        if (parsed && Array.isArray(parsed.tasks)) {
+          onImportData(parsed);
+        }
+      } catch {
+        // Ignore malformed JSON silently
+      }
+    };
+    reader.readAsText(file);
+  };
 
   return (
     <div className="animate-k-fade-up flex h-full flex-col">
@@ -261,6 +297,34 @@ export function SettingsView({ settings, themes, treats, onChange, onBack }: Set
               </div>
             </>
           )}
+        </section>
+
+        {/* Backup (works everywhere — desktop & browser!) */}
+        <section className="space-y-1.5 border-t border-border pt-3">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+            Backup
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
+            >
+              <Download className="h-3.5 w-3.5 text-muted" /> Export JSON
+            </button>
+            <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2">
+              <Upload className="h-3.5 w-3.5 text-muted" /> Import JSON
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  handleImport(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
         </section>
 
         {/* Local Files (desktop only — no disabled clutter in browser preview) */}

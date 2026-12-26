@@ -1,3 +1,5 @@
+import type { TaskRecurrence } from '../types';
+
 /** Format a local Date as YYYY-MM-DD */
 export function toDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -37,10 +39,22 @@ export function formatDayHeading(key: string, todayKey: string): string {
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+export function getNextOccurrence(dateKey: string, recurrence: TaskRecurrence): string {
+  if (recurrence === 'daily') return addDays(dateKey, 1);
+  if (recurrence === 'weekly') return addDays(dateKey, 7);
+  // weekdays: Mon-Fri
+  let next = addDays(dateKey, 1);
+  while ([0, 6].includes(parseDateKey(next).getDay())) {
+    next = addDays(next, 1);
+  }
+  return next;
+}
+
 export interface ParsedTaskInput {
   title: string;
   date: string | null;
   time: string | null;
+  recurrence: TaskRecurrence | null;
 }
 
 const WEEKDAYS: Record<string, number> = {
@@ -100,11 +114,30 @@ const MONTHS: Record<string, number> = {
  */
 export function parseTaskInput(raw: string, fallbackDate: string | null): ParsedTaskInput {
   let text = raw.trim();
-  if (!text) return { title: '', date: fallbackDate, time: null };
+  if (!text) return { title: '', date: fallbackDate, time: null, recurrence: null };
 
   const today = parseDateKey(getTodayKey());
   let date: string | null | undefined = undefined;
   let time: string | null = null;
+  let recurrence: TaskRecurrence | null = null;
+
+  // 0. Recurrence keywords ("daily", "every day", "weekdays", "every weekday", "weekly", "every week", "every mon")
+  const wdNamesForRec = Object.keys(WEEKDAYS).join('|');
+  const everyWdMatch = text.match(new RegExp(`\\bevery\\s+(${wdNamesForRec})\\b`, 'i'));
+  if (/\bevery\s+day\b|\bdaily\b/i.test(text)) {
+    recurrence = 'daily';
+    text = text.replace(/\bevery\s+day\b|\bdaily\b/i, ' ');
+  } else if (/\bevery\s+weekday\b|\bweekdays\b/i.test(text)) {
+    recurrence = 'weekdays';
+    text = text.replace(/\bevery\s+weekday\b|\bweekdays\b/i, ' ');
+  } else if (/\bevery\s+week\b|\bweekly\b/i.test(text)) {
+    recurrence = 'weekly';
+    text = text.replace(/\bevery\s+week\b|\bweekly\b/i, ' ');
+  } else if (everyWdMatch) {
+    recurrence = 'weekly';
+    // Leave the weekday name so step 4 schedules the upcoming occurrence on that weekday
+    text = text.replace(/\bevery\s+/i, ' ');
+  }
 
   // 1. Time (e.g., "at 7pm", "7:30pm", "14:00", "9am")
   const timeMatch = text.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
@@ -182,5 +215,6 @@ export function parseTaskInput(raw: string, fallbackDate: string | null): Parsed
     title: cleaned || raw.trim(),
     date: date === undefined ? fallbackDate : date,
     time,
+    recurrence,
   };
 }
