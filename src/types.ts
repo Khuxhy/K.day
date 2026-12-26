@@ -16,6 +16,8 @@ export interface DayMeta {
   sticker?: string;
 }
 
+export type PetStyle = 'pixel' | 'chibi' | 'watercolor' | 'plush';
+
 export interface Settings {
   themeId: string;
   autoSystemTheme: boolean;
@@ -29,6 +31,7 @@ export interface Settings {
   globalShortcut: string;
   showTrayProgress: boolean;
   petEnabled: boolean;
+  petStyle: PetStyle;
 }
 
 export interface AppData {
@@ -73,4 +76,5 @@ export const DEFAULT_SETTINGS: Settings = {
   globalShortcut: 'CommandOrControl+Shift+T',
   showTrayProgress: true,
   petEnabled: true,
+  petStyle: 'chibi',
 };

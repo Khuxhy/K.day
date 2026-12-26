@@ -1,4 +1,5 @@
 import { ArrowLeft, Cat, FolderOpen, Palette } from 'lucide-react';
+import { BAGIRA_STYLES } from './BagiraPet';
 import { isTauri, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
 import type { Settings, ThemeDefinition } from '../types';
 
@@ -27,24 +28,60 @@ export function SettingsView({ settings, themes, onChange, onBack }: SettingsVie
       </div>
 
       <div className="k-scroll flex-1 space-y-4 overflow-y-auto px-3 py-3 text-[12px]">
-        {/* Bagira Companion (front and center!) */}
-        <section className="flex items-center justify-between rounded-xl border border-border bg-surface px-2.5 py-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
-              <Cat className="h-4 w-4" />
-            </span>
-            <div className="leading-tight">
-              <div className="text-[12px] font-medium text-text">Bagira cat companion</div>
-              <div className="text-[10px] text-muted">Black Persian cat that roams &amp; chats :3</div>
+        {/* Bagira Companion (front and center with 4-style picker!) */}
+        <section className="space-y-2 rounded-xl border border-border bg-surface px-2.5 py-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Cat className="h-4 w-4" />
+              </span>
+              <div className="leading-tight">
+                <div className="text-[12px] font-medium text-text">Bagira cat companion</div>
+                <div className="text-[10px] text-muted">Pick your favorite style :3</div>
+              </div>
             </div>
+            <input
+              type="checkbox"
+              checked={settings.petEnabled}
+              aria-label="Bagira cat companion"
+              onChange={(e) => onChange({ petEnabled: e.target.checked })}
+              className="h-4 w-4 cursor-pointer accent-[var(--k-accent)]"
+            />
           </div>
-          <input
-            type="checkbox"
-            checked={settings.petEnabled}
-            aria-label="Bagira cat companion"
-            onChange={(e) => onChange({ petEnabled: e.target.checked })}
-            className="h-4 w-4 cursor-pointer accent-[var(--k-accent)]"
-          />
+
+          <div
+            className={`grid grid-cols-4 gap-1.5 transition-opacity ${
+              settings.petEnabled ? 'opacity-100' : 'opacity-40'
+            }`}
+          >
+            {BAGIRA_STYLES.map((opt) => {
+              const selected = settings.petStyle === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChange({ petStyle: opt.id, petEnabled: true })}
+                  aria-label={`Choose ${opt.label} Bagira style`}
+                  className={`flex flex-col items-center gap-0.5 rounded-lg border p-1 transition ${
+                    selected
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
+                  }`}
+                >
+                  <img
+                    src={opt.src}
+                    alt={opt.label}
+                    draggable={false}
+                    className="h-9 w-9 object-contain"
+                    style={{
+                      imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
+                    }}
+                  />
+                  <span className="text-[9.5px] font-medium leading-none">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         {/* Themes */}

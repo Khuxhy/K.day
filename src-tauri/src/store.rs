@@ -26,6 +26,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_pet_style() -> String {
+    "chibi".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -42,6 +46,8 @@ pub struct Settings {
     pub show_tray_progress: bool,
     #[serde(default = "default_true")]
     pub pet_enabled: bool,
+    #[serde(default = "default_pet_style")]
+    pub pet_style: String,
 }
 
 impl Default for Settings {
@@ -59,6 +65,7 @@ impl Default for Settings {
             global_shortcut: "CommandOrControl+Shift+T".into(),
             show_tray_progress: true,
             pet_enabled: true,
+            pet_style: "chibi".into(),
         }
     }
 }

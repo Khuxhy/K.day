@@ -481,6 +481,7 @@ export default function App() {
             {/* Interactive Bagira pet (optional) */}
             {data.settings.petEnabled && (
               <BagiraPet
+                style={data.settings.petStyle}
                 checkPulse={checkPulse}
                 allDonePulse={confettiKey}
                 isEmptyDay={selectedTasks.length === 0}
