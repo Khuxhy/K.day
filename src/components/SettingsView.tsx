@@ -6,11 +6,12 @@ import type { Settings, ThemeDefinition } from '../types';
 interface SettingsViewProps {
   settings: Settings;
   themes: ThemeDefinition[];
+  treats: number;
   onChange: (patch: Partial<Settings>) => void;
   onBack: () => void;
 }
 
-export function SettingsView({ settings, themes, onChange, onBack }: SettingsViewProps) {
+export function SettingsView({ settings, themes, treats, onChange, onBack }: SettingsViewProps) {
   const desktop = isTauri();
 
   return (
@@ -37,7 +38,9 @@ export function SettingsView({ settings, themes, onChange, onBack }: SettingsVie
               </span>
               <div className="leading-tight">
                 <div className="text-[12px] font-medium text-text">Bagira cat companion</div>
-                <div className="text-[10px] text-muted">Pick your favorite style :3</div>
+                <div className="text-[10px] text-muted">
+                  🐟 {treats} treat{treats === 1 ? '' : 's'} fed · pick style :3
+                </div>
               </div>
             </div>
             <input

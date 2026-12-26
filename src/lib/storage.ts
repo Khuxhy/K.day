@@ -73,6 +73,7 @@ function createSeedData(): AppData {
       [addDays(today, -2)]: { sticker: '✨' },
     },
     settings: { ...DEFAULT_SETTINGS },
+    petTreats: 0,
   };
 }
 
@@ -84,6 +85,7 @@ function normalizeData(raw: Partial<AppData> | null | undefined): AppData {
     tasks: raw.tasks,
     dayMeta: raw.dayMeta ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
+    petTreats: typeof raw.petTreats === 'number' ? raw.petTreats : 0,
   };
 }
 

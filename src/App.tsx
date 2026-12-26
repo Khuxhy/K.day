@@ -39,6 +39,7 @@ export default function App() {
     tasks: [],
     dayMeta: {},
     settings: DEFAULT_SETTINGS,
+    petTreats: 0,
   });
   const [loaded, setLoaded] = useState(false);
   const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>([]);
@@ -205,7 +206,9 @@ export default function App() {
       });
 
       const toggled = nextTasks.find((t) => t.id === taskId);
+      let nextTreats = prev.petTreats ?? 0;
       if (toggled?.completed) {
+        nextTreats += 1;
         const dayList = nextTasks.filter((t) => t.date === toggled.date);
         const allCleared = dayList.length > 0 && dayList.every((t) => t.completed);
         if (allCleared && toggled.date === todayKey) {
@@ -217,7 +220,7 @@ export default function App() {
         }
       }
 
-      return { ...prev, tasks: nextTasks };
+      return { ...prev, tasks: nextTasks, petTreats: nextTreats };
     });
   };
 
@@ -317,10 +320,23 @@ export default function App() {
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-bg text-text shadow-popover">
       <ConfettiBurst triggerKey={confettiKey} />
 
+      {/* Free-roaming full-screen Bagira overlay (optional) */}
+      {view === 'main' && data.settings.petEnabled && (
+        <BagiraPet
+          style={data.settings.petStyle}
+          treats={data.petTreats ?? 0}
+          checkPulse={checkPulse}
+          allDonePulse={confettiKey}
+          isEmptyDay={selectedTasks.length === 0}
+          hasLeftovers={selectedDate === todayKey && leftovers.length > 0}
+        />
+      )}
+
       {view === 'settings' ? (
         <SettingsView
           settings={data.settings}
           themes={allThemes}
+          treats={data.petTreats ?? 0}
           onChange={updateSettings}
           onBack={() => setView('main')}
         />
@@ -477,17 +493,6 @@ export default function App() {
                 isPastDay={selectedDate < todayKey}
               />
             </div>
-
-            {/* Interactive Bagira pet (optional) */}
-            {data.settings.petEnabled && (
-              <BagiraPet
-                style={data.settings.petStyle}
-                checkPulse={checkPulse}
-                allDonePulse={confettiKey}
-                isEmptyDay={selectedTasks.length === 0}
-                hasLeftovers={selectedDate === todayKey && leftovers.length > 0}
-              />
-            )}
 
             {/* Quick Add */}
             <form

@@ -231,3 +231,123 @@ textarea {
 .bagira-float {
   animation: bagira-float-up 950ms ease-out forwards;
 }
+
+/* Cozy loaf mode — squishes wide & round */
+@keyframes bagira-loaf {
+  0%,
+  100% {
+    transform: scale(1.18, 0.78) translateY(5px);
+  }
+  50% {
+    transform: scale(1.22, 0.75) translateY(6px);
+  }
+}
+
+/* Laying down / sleepy flop */
+@keyframes bagira-lay {
+  0%,
+  100% {
+    transform: scale(1.26, 0.62) translateY(10px) rotate(-6deg);
+  }
+  50% {
+    transform: scale(1.29, 0.6) translateY(11px) rotate(-5deg);
+  }
+}
+
+/* Big cat stretch */
+@keyframes bagira-stretch {
+  0% {
+    transform: scale(1, 1) translateY(0) skewX(0deg);
+  }
+  30% {
+    transform: scale(1.24, 0.78) translateY(6px) skewX(-9deg);
+  }
+  65% {
+    transform: scale(0.92, 1.14) translateY(-2px) skewX(5deg);
+  }
+  100% {
+    transform: scale(1, 1) translateY(0) skewX(0deg);
+  }
+}
+
+/* Happy treat munch / nom nom */
+@keyframes bagira-munch {
+  0%,
+  100% {
+    transform: scale(1, 1) translateY(0);
+  }
+  25% {
+    transform: scale(1.12, 0.9) translateY(2px);
+  }
+  50% {
+    transform: scale(0.95, 1.08) translateY(-3px);
+  }
+  75% {
+    transform: scale(1.1, 0.92) translateY(1px);
+  }
+}
+
+/* Falling treat/food toward Bagira */
+@keyframes bagira-treat-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-48px) rotate(-25deg) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-28px) rotate(12deg) scale(1.15);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(4px) rotate(-8deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px) rotate(0deg) scale(0.25);
+  }
+}
+
+/* Tiny dust puff on landing */
+@keyframes bagira-dust {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.5) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45) translateY(-4px);
+  }
+}
+
+.bagira-loaf {
+  transform-origin: center bottom;
+  animation: bagira-loaf 3.4s ease-in-out infinite;
+}
+
+.bagira-lay {
+  transform-origin: center bottom;
+  animation: bagira-lay 3.8s ease-in-out infinite;
+}
+
+.bagira-stretch {
+  transform-origin: center bottom;
+  animation: bagira-stretch 1.8s ease-in-out;
+}
+
+.bagira-munch {
+  transform-origin: center bottom;
+  animation: bagira-munch 420ms ease-in-out 3;
+}
+
+.bagira-treat {
+  animation: bagira-treat-drop 1.05s cubic-bezier(0.28, 0.84, 0.42, 1) forwards;
+}
+
+.bagira-dust {
+  animation: bagira-dust 480ms ease-out forwards;
+}
+
+/* Smooth airborne jump stretch */
+.bagira-airborne {
+  transform: scale(0.92, 1.12);
+}

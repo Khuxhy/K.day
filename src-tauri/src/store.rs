@@ -76,6 +76,8 @@ pub struct AppData {
     pub tasks: Vec<Task>,
     pub day_meta: std::collections::HashMap<String, DayMeta>,
     pub settings: Settings,
+    #[serde(default)]
+    pub pet_treats: u32,
 }
 
 pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {

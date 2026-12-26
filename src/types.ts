@@ -38,6 +38,7 @@ export interface AppData {
   tasks: Task[];
   dayMeta: Record<string, DayMeta>;
   settings: Settings;
+  petTreats: number;
 }
 
 export interface ThemeDefinition {

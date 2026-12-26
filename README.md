@@ -17,7 +17,7 @@ Get the latest prebuilt desktop app in one click from GitHub Releases:
 
 **Bagira** is my beloved babycat, hope he keeps u company and cheers u up just like he cheers me up.
 
-He's a tiny, optional black Persian cat with orange eyes perched quietly inside **k.day**. He freely roams above your quick-add bar — tap him for reactions and varied emoticon chats (including *"hi my name is bagira :3"*), watch him perk up as you check off tasks, and choose from **4 adorable styles** (*Pixel*, *Chibi*, *Story*, and *3D*) or toggle him on/off anytime using the **cat icon in the header** or at the top of **Settings**.
+He's a tiny, optional black Persian cat with orange eyes who freely **roams and jumps all over k.day**! Watch him randomly stroll, leap in arcs across the screen, stretch, curl into **loaf mode**, or **lay down for a nap** (`zZ`). Every task you complete feeds him a **treat** (`🐟`, `🍣`, `🍤`, `🍗`), tap him for varied emoticon chats (including *"hi my name is bagira :3"*), and pick from **4 adorable styles** (*Pixel*, *Chibi*, *Story*, and *3D*) or toggle him on/off anytime using the **cat icon in the header** or at the top of **Settings**.
 
 ## Features
 
