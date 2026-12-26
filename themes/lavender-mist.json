@@ -1,0 +1,21 @@
+{
+  "id": "lavender-mist",
+  "name": "Lavender Mist",
+  "mode": "dark",
+  "author": "community",
+  "colors": {
+    "bg": "#151320",
+    "surface": "#1e1b2d",
+    "surface2": "#28243b",
+    "border": "rgba(216, 180, 254, 0.14)",
+    "text": "#f3efff",
+    "muted": "#a195bf",
+    "accent": "#c084fc",
+    "accentSoft": "rgba(192, 132, 252, 0.18)",
+    "accentFg": "#120d1d",
+    "done": "#6ee7b7",
+    "carry": "#fcd34d",
+    "danger": "#fb7185"
+  },
+  "radius": "16px"
+}

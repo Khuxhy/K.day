@@ -1,0 +1,238 @@
+import { ArrowLeft, FolderOpen, Palette } from 'lucide-react';
+import { isTauri, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
+import type { Settings, ThemeDefinition } from '../types';
+
+interface SettingsViewProps {
+  settings: Settings;
+  themes: ThemeDefinition[];
+  onChange: (patch: Partial<Settings>) => void;
+  onBack: () => void;
+}
+
+export function SettingsView({ settings, themes, onChange, onBack }: SettingsViewProps) {
+  const desktop = isTauri();
+
+  return (
+    <div className="animate-k-fade-up flex h-full flex-col">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-lg p-1 text-muted transition hover:bg-surface-2 hover:text-text"
+          aria-label="Back"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <span className="text-[13px] font-semibold text-text">Settings</span>
+      </div>
+
+      <div className="k-scroll flex-1 space-y-4 overflow-y-auto px-3 py-3 text-[12px]">
+        {/* Themes */}
+        <section>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
+              <Palette className="h-3 w-3" /> Themes
+            </span>
+            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted">
+              <input
+                type="checkbox"
+                checked={settings.autoSystemTheme}
+                onChange={(e) => onChange({ autoSystemTheme: e.target.checked })}
+                className="accent-[var(--k-accent)]"
+              />
+              Auto
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {themes.map((t) => {
+              const active = settings.themeId === t.id && !settings.autoSystemTheme;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onChange({ themeId: t.id, autoSystemTheme: false })}
+                  className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition ${
+                    active
+                      ? 'border-accent bg-accent-soft text-text'
+                      : 'border-border bg-surface text-text hover:bg-surface-2'
+                  }`}
+                >
+                  <span
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/15"
+                    style={{ background: t.colors.bg }}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ background: t.colors.accent }}
+                    />
+                  </span>
+                  <span className="truncate text-[11.5px] font-medium">{t.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Notifications */}
+        <section className="space-y-2 border-t border-border pt-3">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+            Notifications
+          </span>
+
+          <div className="flex items-center justify-between">
+            <span>Morning digest</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                value={settings.morningDigestTime}
+                disabled={!settings.morningDigestEnabled}
+                onChange={(e) => onChange({ morningDigestTime: e.target.value })}
+                className="rounded border border-border bg-surface px-1.5 py-0.5 text-[11px] text-text outline-none disabled:opacity-40"
+              />
+              <input
+                type="checkbox"
+                checked={settings.morningDigestEnabled}
+                onChange={async (e) => {
+                  const next = e.target.checked;
+                  if (next) await requestNotifyPermission();
+                  onChange({ morningDigestEnabled: next });
+                }}
+                className="accent-[var(--k-accent)]"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span>Evening sweep nudge</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                value={settings.eveningSweepTime}
+                disabled={!settings.eveningSweepEnabled}
+                onChange={(e) => onChange({ eveningSweepTime: e.target.value })}
+                className="rounded border border-border bg-surface px-1.5 py-0.5 text-[11px] text-text outline-none disabled:opacity-40"
+              />
+              <input
+                type="checkbox"
+                checked={settings.eveningSweepEnabled}
+                onChange={async (e) => {
+                  const next = e.target.checked;
+                  if (next) await requestNotifyPermission();
+                  onChange({ eveningSweepEnabled: next });
+                }}
+                className="accent-[var(--k-accent)]"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Preferences */}
+        <section className="space-y-2 border-t border-border pt-3">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+            Preferences
+          </span>
+
+          <div className="flex items-center justify-between">
+            <span>Week starts on</span>
+            <div className="flex rounded-lg border border-border bg-surface p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => onChange({ weekStartsOn: 1 })}
+                className={`rounded-md px-2 py-0.5 transition ${
+                  settings.weekStartsOn === 1 ? 'bg-accent text-accent-fg font-medium' : 'text-muted'
+                }`}
+              >
+                Mon
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange({ weekStartsOn: 0 })}
+                className={`rounded-md px-2 py-0.5 transition ${
+                  settings.weekStartsOn === 0 ? 'bg-accent text-accent-fg font-medium' : 'text-muted'
+                }`}
+              >
+                Sun
+              </button>
+            </div>
+          </div>
+
+          <label className="flex cursor-pointer items-center justify-between">
+            <span>Subtle check sounds</span>
+            <input
+              type="checkbox"
+              checked={settings.soundEnabled}
+              onChange={(e) => onChange({ soundEnabled: e.target.checked })}
+              className="accent-[var(--k-accent)]"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between">
+            <span>Show progress in tray icon</span>
+            <input
+              type="checkbox"
+              checked={settings.showTrayProgress}
+              onChange={(e) => onChange({ showTrayProgress: e.target.checked })}
+              className="accent-[var(--k-accent)]"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between">
+            <span>Launch at login</span>
+            <input
+              type="checkbox"
+              checked={settings.launchAtLogin}
+              onChange={async (e) => {
+                const next = e.target.checked;
+                onChange({ launchAtLogin: next });
+                await syncAutostart(next);
+              }}
+              className="accent-[var(--k-accent)]"
+            />
+          </label>
+
+          <div className="flex items-center justify-between text-[11px] text-muted">
+            <span>Quick-add shortcut</span>
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text">
+              {settings.globalShortcut.replace('CommandOrControl', '⌘/Ctrl')}
+            </kbd>
+          </div>
+        </section>
+
+        {/* Local Files */}
+        <section className="space-y-1.5 border-t border-border pt-3">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+            Local-first files
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              disabled={!desktop}
+              onClick={() => openDataFolder()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2 disabled:opacity-45"
+            >
+              <FolderOpen className="h-3.5 w-3.5 text-muted" /> Data folder
+            </button>
+            <button
+              type="button"
+              disabled={!desktop}
+              onClick={() => openThemesFolder()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2 disabled:opacity-45"
+            >
+              <Palette className="h-3.5 w-3.5 text-muted" /> Themes folder
+            </button>
+          </div>
+          {!desktop && (
+            <p className="text-[10px] text-muted">
+              Browser preview mode — data is saved to localStorage.
+            </p>
+          )}
+        </section>
+      </div>
+
+      <div className="border-t border-border px-3 py-2 text-center text-[10px] text-muted">
+        k.day · local-first menu bar planner
+      </div>
+    </div>
+  );
+}
