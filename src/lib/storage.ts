@@ -81,10 +81,14 @@ function normalizeData(raw: Partial<AppData> | null | undefined): AppData {
   if (!raw || !Array.isArray(raw.tasks)) {
     return createSeedData();
   }
+  const mergedSettings = { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) };
+  if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
+    mergedSettings.petStyle = 'chibi';
+  }
   return {
     tasks: raw.tasks,
     dayMeta: raw.dayMeta ?? {},
-    settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
+    settings: mergedSettings,
     petTreats: typeof raw.petTreats === 'number' ? raw.petTreats : 0,
   };
 }

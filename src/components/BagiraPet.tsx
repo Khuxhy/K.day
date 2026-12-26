@@ -2,25 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import type { PetStyle } from '../types';
 
 export const BAGIRA_STYLES: Array<{ id: PetStyle; label: string; src: string }> = [
-  { id: 'pixel', label: 'Pixel', src: '/bagira/pixel.png' },
-  { id: 'chibi', label: 'Chibi', src: '/bagira/chibi.png' },
-  { id: 'watercolor', label: 'Story', src: '/bagira/watercolor.png' },
-  { id: 'plush', label: '3D', src: '/bagira/plush.png' },
+  { id: 'pixel', label: 'Pixel', src: '/bagira/pixel/sit.png' },
+  { id: 'chibi', label: 'Chibi', src: '/bagira/chibi/sit.png' },
 ];
 
-type BagiraAction =
-  | 'idle'
-  | 'walk'
-  | 'jump'
-  | 'loaf'
-  | 'laying'
-  | 'stretch'
-  | 'munch'
-  | 'happy'
-  | 'curious';
+type BagiraPose = 'sit' | 'walk1' | 'walk2' | 'jump' | 'stretch' | 'loaf' | 'sleep';
+type BagiraAction = 'sit' | 'walk' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'munch';
+
+const ALL_POSES: BagiraPose[] = ['sit', 'walk1', 'walk2', 'jump', 'stretch', 'loaf', 'sleep'];
 
 interface BagiraPetProps {
-  /** Which Bagira artwork style to display */
+  /** Which Bagira artwork style to display (pixel or chibi) */
   style: PetStyle;
   /** Total treats earned from completed tasks */
   treats: number;
@@ -41,34 +33,34 @@ interface DialogueLine {
 }
 
 const DIALOGUES: DialogueLine[] = [
-  { text: 'hi my name is bagira :3', action: 'happy', badge: '🧡' },
-  { text: 'hi my name is bagira! :)', action: 'happy', badge: '✨' },
+  { text: 'hi my name is bagira :3', action: 'sit', badge: '🧡' },
+  { text: 'hi my name is bagira! :)', action: 'sit', badge: '✨' },
   { text: 'prrr... you got this :)', action: 'loaf', badge: '🧡' },
-  { text: 'one tiny step at a time :D', action: 'happy', badge: '✦' },
-  { text: '*slow blink* ^_^', action: 'laying', badge: '🧡' },
-  { text: 'pet me again? :3', action: 'curious', badge: '🐾' },
-  { text: 'boop! hey there =^.^=', action: 'happy', badge: '✨' },
+  { text: 'one tiny step at a time :D', action: 'sit', badge: '✦' },
+  { text: '*slow blink* ^_^', action: 'loaf', badge: '🧡' },
+  { text: 'pet me again? :3', action: 'sit', badge: '🐾' },
+  { text: 'boop! hey there =^.^=', action: 'sit', badge: '✨' },
   { text: 'big stretch!! ^_^', action: 'stretch', badge: '✦' },
-  { text: 'drink some water pls :D', action: 'curious', badge: '💧' },
-  { text: 'i believe in u! ^_^', action: 'happy', badge: '🧡' },
+  { text: 'drink some water pls :D', action: 'sit', badge: '💧' },
+  { text: 'i believe in u! ^_^', action: 'sit', badge: '🧡' },
   { text: 'loaf mode activated :3', action: 'loaf', badge: '🍞' },
-  { text: 'did u eat today? o_o', action: 'curious', badge: '🧡' },
-  { text: 'nap break later? -_-', action: 'laying', badge: 'z' },
-  { text: 'fluff level: maximum :3', action: 'happy', badge: '✨' },
-  { text: 'finish a task = snack pls :P', action: 'curious', badge: '🐟' },
+  { text: 'did u eat today? o_o', action: 'sit', badge: '🧡' },
+  { text: 'nap break later? -_-', action: 'sleep', badge: 'z' },
+  { text: 'fluff level: maximum :3', action: 'loaf', badge: '✨' },
+  { text: 'finish a task = snack pls :P', action: 'sit', badge: '🐟' },
   { text: 'just vibing here =^.^=', action: 'loaf', badge: '✦' },
-  { text: 'don’t rush, u’re doing great :)', action: 'happy', badge: '🧡' },
-  { text: 'tuna? maybe? jk... unless :P', action: 'curious', badge: '🐟' },
-  { text: 'orange eyes watching u o_o', action: 'curious', badge: '🧡' },
-  { text: 'soft paws, big jumps :D', action: 'happy', badge: '🐾' },
-  { text: 'tick a task for a purr :D', action: 'happy', badge: '🐾' },
-  { text: 'u look nice today ;)', action: 'happy', badge: '🧡' },
-  { text: 'tiny break = happy brain ^_^', action: 'laying', badge: '✨' },
+  { text: 'don’t rush, u’re doing great :)', action: 'loaf', badge: '🧡' },
+  { text: 'tuna? maybe? jk... unless :P', action: 'sit', badge: '🐟' },
+  { text: 'orange eyes watching u o_o', action: 'sit', badge: '🧡' },
+  { text: 'soft paws, big jumps :D', action: 'stretch', badge: '🐾' },
+  { text: 'tick a task for a purr :D', action: 'sit', badge: '🐾' },
+  { text: 'u look nice today ;)', action: 'sit', badge: '🧡' },
+  { text: 'tiny break = happy brain ^_^', action: 'sleep', badge: '✨' },
   { text: 'parkour cat incoming! :D', action: 'stretch', badge: '✦' },
-  { text: 'zero guilt, fresh start :)', action: 'happy', badge: '🧡' },
+  { text: 'zero guilt, fresh start :)', action: 'loaf', badge: '🧡' },
   { text: 'purr engine warmed up :D', action: 'loaf', badge: '✨' },
-  { text: 'head scratches pls ^_^', action: 'happy', badge: '🧡' },
-  { text: 'cozy floor nap -_-', action: 'laying', badge: 'z' },
+  { text: 'head scratches pls ^_^', action: 'stretch', badge: '🧡' },
+  { text: 'cozy floor nap -_-', action: 'sleep', badge: 'z' },
   { text: 'i own this screen now :3', action: 'loaf', badge: '👑' },
   { text: 'doin a lil loaf ^_^', action: 'loaf', badge: '🍞' },
 ];
@@ -90,20 +82,20 @@ const FEAST_LINES = [
   '100%!! best day ever ^_^',
 ];
 
-// Cozy perch spots across the whole 344x536 popover (jumps soar across the whole card,
-// and landings favor open ledges/margins so controls stay clickable!)
+// Cozy perch spots across the whole 344x536 popover (jumps soar across the whole screen,
+// and landings favor open ledges/margins so calendar days and buttons stay easy to click!)
 const PERCH_SPOTS: Array<{ x: number; y: number }> = [
   { x: 16, y: 83 }, // Bottom-left above quick add
   { x: 50, y: 83 }, // Bottom-center above quick add
   { x: 83, y: 83 }, // Bottom-right above quick add
   { x: 12, y: 95 }, // Someday left ledge
   { x: 86, y: 95 }, // Someday right ledge
-  { x: 88, y: 69 }, // Task list right margin
-  { x: 88, y: 50 }, // Divider right edge
-  { x: 12, y: 50 }, // Divider left edge
+  { x: 87, y: 69 }, // Task list right margin
+  { x: 87, y: 50 }, // Divider right edge
+  { x: 13, y: 50 }, // Divider left edge
   { x: 54, y: 50 }, // Center divider ledge
   { x: 88, y: 24 }, // Calendar upper right edge
-  { x: 11, y: 24 }, // Calendar upper left edge
+  { x: 12, y: 24 }, // Calendar upper left edge
   { x: 64, y: 11 }, // Top header open spot
 ];
 
@@ -119,25 +111,25 @@ export function BagiraPet({
   isEmptyDay,
   hasLeftovers,
 }: BagiraPetProps) {
-  const [action, setAction] = useState<BagiraAction>(isEmptyDay ? 'laying' : 'idle');
+  const [action, setAction] = useState<BagiraAction>(isEmptyDay ? 'sleep' : 'sit');
+  const [walkFrame, setWalkFrame] = useState<'walk1' | 'walk2'>('walk1');
   const [bubble, setBubble] = useState<string | null>(null);
   const [badge, setBadge] = useState<string | null>(null);
   const [badgeKey, setBadgeKey] = useState(0);
-  const [hopKey, setHopKey] = useState(0);
   const [dustKey, setDustKey] = useState(0);
   const [treatsBurst, setTreatsBurst] = useState<Array<{ id: number; emoji: string; dx: number }>>([]);
-  const [tiltAir, setTiltAir] = useState(0);
 
-  // Full-screen free-roam position (percentage of popover width/height)
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 82, y: 84 });
-  const [facingLeft, setFacingLeft] = useState(true);
+  // Full-screen position (percentage of popover width/height)
+  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 82, y: 83 });
+  // All side-profile sprites natively face RIGHT (facingRight=false mirrors horizontally)
+  const [facingRight, setFacingRight] = useState(false);
 
   const posRef = useRef(pos);
   posRef.current = pos;
 
   const deckRef = useRef<number[]>([]);
   const tapCountRef = useRef(0);
-  const lastAutoActionRef = useRef<BagiraAction>('idle');
+  const lastAutoActionRef = useRef<BagiraAction>('sit');
   const busyRef = useRef(false);
   const actionTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
@@ -147,14 +139,28 @@ export function BagiraPet({
   const prevCheckPulseRef = useRef(checkPulse);
   const prevAllDonePulseRef = useRef(allDonePulse);
 
-  const activeSprite = BAGIRA_STYLES.find((s) => s.id === style) ?? BAGIRA_STYLES[1];
+  // Preload all 7 real animation frames so pose changes are instant & flicker-free
+  useEffect(() => {
+    ALL_POSES.forEach((p) => {
+      const img = new Image();
+      img.src = `/bagira/${style}/${p}.png`;
+    });
+  }, [style]);
+
+  // Real alternating leg-stepping walk cycle (walk1 ↔ walk2)
+  useEffect(() => {
+    if (action !== 'walk' && action !== 'munch') return;
+    const id = window.setInterval(() => {
+      setWalkFrame((prev) => (prev === 'walk1' ? 'walk2' : 'walk1'));
+    }, action === 'munch' ? 200 : 175);
+    return () => window.clearInterval(id);
+  }, [action]);
 
   const cancelMotion = () => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    setTiltAir(0);
   };
 
   const showBubble = (text: string, nextBadge: string, duration = 2600) => {
@@ -169,73 +175,64 @@ export function BagiraPet({
     }, duration);
   };
 
-  // Smooth linear walk from current spot to (tx, ty)
+  // True stepping walk to a target spot (alternates real walk1/walk2 frames!)
   const startWalk = (tx: number, ty: number, onDone?: () => void) => {
     cancelMotion();
     const start = { ...posRef.current };
     const dx = tx - start.x;
     const dy = ty - start.y;
     const dist = Math.hypot(dx, dy);
-    const durationMs = clamp(dist * 34, 900, 3400);
+    const durationMs = clamp(dist * 38, 1000, 3600);
 
-    setFacingLeft(dx < 0);
+    setFacingRight(dx >= 0);
     setAction('walk');
     const t0 = performance.now();
 
     const frame = (now: number) => {
       if (!mountedRef.current) return;
       const t = Math.min(1, (now - t0) / durationMs);
-      // Gentle ease-in-out
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       setPos({ x: start.x + dx * ease, y: start.y + dy * ease });
       if (t < 1) {
         rafRef.current = requestAnimationFrame(frame);
       } else {
         rafRef.current = null;
-        setAction('idle');
+        setAction('sit');
         onDone?.();
       }
     };
     rafRef.current = requestAnimationFrame(frame);
   };
 
-  // True parabolic arc jump across the whole popover!
+  // True parabolic arc leap using the real mid-air jumping cat sprite!
   const startJump = (tx: number, ty: number, onDone?: () => void) => {
     cancelMotion();
     const start = { ...posRef.current };
     const dx = tx - start.x;
     const dy = ty - start.y;
     const dist = Math.hypot(dx, dy);
-    const durationMs = clamp(500 + dist * 4.2, 520, 880);
-    const arcHeight = clamp(14 + dist * 0.28, 16, 36);
+    const durationMs = clamp(500 + dist * 4.4, 540, 900);
+    const arcHeight = clamp(15 + dist * 0.28, 17, 36);
 
-    setFacingLeft(dx < 0);
+    setFacingRight(dx >= 0);
     setAction('jump');
     const t0 = performance.now();
 
     const frame = (now: number) => {
       if (!mountedRef.current) return;
       const t = Math.min(1, (now - t0) / durationMs);
-      // Smooth cubic ease across horizontal/vertical delta
       const x = start.x + dx * t;
       const linearY = start.y + dy * t;
-      // Parabolic lift upward
       const arc = 4 * arcHeight * t * (1 - t);
       const y = clamp(linearY - arc, 7, 96);
-
-      // Gentle mid-air nose tilt
-      const slope = (0.5 - t) * 26;
-      setTiltAir(dx < 0 ? slope : -slope);
       setPos({ x, y });
 
       if (t < 1) {
         rafRef.current = requestAnimationFrame(frame);
       } else {
         rafRef.current = null;
-        setTiltAir(0);
         setDustKey((k) => k + 1);
-        setHopKey((k) => k + 1);
-        setAction('idle');
+        setAction('sit');
         onDone?.();
       }
     };
@@ -252,7 +249,7 @@ export function BagiraPet({
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
-  // Autonomous free-roam & random actions loop
+  // Autonomous realistic cat behavior cycle
   useEffect(() => {
     mountedRef.current = true;
 
@@ -265,47 +262,44 @@ export function BagiraPet({
           return;
         }
 
-        // Weighted random behavior palette (more naps on empty days!)
         const pool: BagiraAction[] = isEmptyDay
-          ? ['laying', 'laying', 'loaf', 'loaf', 'stretch', 'walk', 'jump']
+          ? ['sleep', 'sleep', 'loaf', 'loaf', 'stretch', 'walk', 'jump']
           : hasLeftovers
-            ? ['jump', 'jump', 'walk', 'loaf', 'stretch', 'curious', 'laying']
-            : ['jump', 'jump', 'walk', 'walk', 'loaf', 'loaf', 'laying', 'stretch', 'curious'];
+            ? ['walk', 'jump', 'jump', 'loaf', 'stretch', 'sit', 'sleep']
+            : ['walk', 'walk', 'jump', 'jump', 'loaf', 'loaf', 'sleep', 'stretch', 'sit'];
 
-        // Avoid repeating the exact same action twice in a row
         const filtered = pool.filter((a) => a !== lastAutoActionRef.current);
-        const nextAction =
-          filtered[Math.floor(Math.random() * filtered.length)] ?? 'jump';
+        const nextAction = filtered[Math.floor(Math.random() * filtered.length)] ?? 'walk';
         lastAutoActionRef.current = nextAction;
 
         if (nextAction === 'jump') {
           const target = pickPerch(true);
           startJump(target.x, target.y, () => {
-            // Occasionally land right into a cute loaf!
             if (Math.random() < 0.35) {
               setAction('loaf');
-              scheduleNext(3600 + Math.random() * 2400);
+              scheduleNext(3800 + Math.random() * 2400);
             } else {
-              scheduleNext(1900 + Math.random() * 2400);
+              scheduleNext(2000 + Math.random() * 2400);
             }
           });
         } else if (nextAction === 'walk') {
           const target = pickPerch(false);
           startWalk(target.x, target.y, () => {
-            scheduleNext(1800 + Math.random() * 2400);
+            scheduleNext(1900 + Math.random() * 2500);
           });
         } else if (nextAction === 'loaf') {
           setAction('loaf');
           scheduleNext(4200 + Math.random() * 2800);
-        } else if (nextAction === 'laying') {
-          setAction('laying');
+        } else if (nextAction === 'sleep') {
+          setAction('sleep');
           scheduleNext(4800 + Math.random() * 3200);
         } else if (nextAction === 'stretch') {
+          setFacingRight(Math.random() < 0.5);
           setAction('stretch');
-          scheduleNext(2200 + Math.random() * 1400);
+          scheduleNext(2800 + Math.random() * 1400);
         } else {
-          setAction('curious');
-          scheduleNext(2400 + Math.random() * 1600);
+          setAction('sit');
+          scheduleNext(2200 + Math.random() * 1600);
         }
       }, delayMs);
     };
@@ -321,7 +315,7 @@ export function BagiraPet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEmptyDay, hasLeftovers]);
 
-  // Helper to spawn falling treats toward Bagira!
+  // Drop falling treats whenever a task is completed
   const dropTreats = (count: number, line: string, duration = 2600) => {
     cancelMotion();
     busyRef.current = true;
@@ -332,7 +326,6 @@ export function BagiraPet({
     }));
     setTreatsBurst(spawned);
     setAction('munch');
-    setHopKey((k) => k + 1);
     showBubble(line, count > 1 ? '✨' : '🧡', duration);
 
     window.setTimeout(() => {
@@ -343,11 +336,10 @@ export function BagiraPet({
     window.setTimeout(() => {
       if (!mountedRef.current) return;
       busyRef.current = false;
-      setAction(Math.random() < 0.5 ? 'loaf' : 'idle');
-    }, 1600);
+      setAction(Math.random() < 0.5 ? 'loaf' : 'sit');
+    }, 1700);
   };
 
-  // Every completed task feeds Bagira a treat! (Only trigger on real increments, never on remount)
   useEffect(() => {
     if (checkPulse <= prevCheckPulseRef.current) {
       prevCheckPulseRef.current = checkPulse;
@@ -359,7 +351,6 @@ export function BagiraPet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkPulse]);
 
-  // All Today tasks cleared = triple treat feast + celebratory jump!
   useEffect(() => {
     if (allDonePulse <= prevAllDonePulseRef.current) {
       prevAllDonePulseRef.current = allDonePulse;
@@ -390,38 +381,40 @@ export function BagiraPet({
     busyRef.current = true;
     const pick = pickNextDialogue();
     setAction(pick.action);
-    setHopKey((k) => k + 1);
     showBubble(pick.text, pick.badge, 2700);
     window.setTimeout(() => {
       if (!mountedRef.current) return;
       busyRef.current = false;
-      if (pick.action === 'happy' || pick.action === 'stretch') {
-        setAction('idle');
-      }
     }, 2200);
   };
 
-  // Keep speech bubble smartly inside all 4 borders of the popover
+  // Resolve exact real sprite frame for the current action
+  const activePose: BagiraPose =
+    action === 'walk'
+      ? walkFrame
+      : action === 'jump'
+        ? 'jump'
+        : action === 'stretch'
+          ? 'stretch'
+          : action === 'loaf'
+            ? 'loaf'
+            : action === 'sleep'
+              ? 'sleep'
+              : action === 'munch'
+                ? walkFrame === 'walk1'
+                  ? 'sit'
+                  : 'loaf'
+                : 'sit';
+
+  // Only mirror directional side-profile poses (keep sit/loaf/sleep facing naturally)
+  const shouldMirror =
+    (activePose === 'walk1' || activePose === 'walk2' || activePose === 'jump' || activePose === 'stretch') &&
+    !facingRight;
+
+  // Keep speech bubble smartly inside all 4 edges of the popover
   const bubbleSide =
     pos.x > 52 ? 'right-full mr-1.5 rounded-br-sm' : 'left-full ml-1.5 rounded-bl-sm';
   const bubbleVert = pos.y < 24 ? 'top-2' : 'bottom-6';
-
-  const spriteAnimClass =
-    action === 'walk'
-      ? 'bagira-waddle'
-      : action === 'loaf'
-        ? 'bagira-loaf'
-        : action === 'laying'
-          ? 'bagira-lay'
-          : action === 'stretch'
-            ? 'bagira-stretch'
-            : action === 'munch'
-              ? 'bagira-munch'
-              : action === 'jump'
-                ? 'bagira-airborne'
-                : 'bagira-breathe';
-
-  const restTilt = action === 'curious' ? -6 : 0;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden select-none">
@@ -447,7 +440,7 @@ export function BagiraPet({
         {/* Speech bubble */}
         {bubble && (
           <div
-            key={`bubble-${bubble}-${hopKey}`}
+            key={`bubble-${bubble}-${badgeKey}`}
             className={`animate-k-fade-up pointer-events-none absolute whitespace-nowrap rounded-xl border border-border bg-surface-2 px-2.5 py-1 text-[10.5px] font-medium text-text shadow-lg ${bubbleSide} ${bubbleVert}`}
           >
             {bubble}
@@ -468,7 +461,7 @@ export function BagiraPet({
           onClick={handleTap}
           title={`Bagira · ${treats} treat${treats === 1 ? '' : 's'} earned (tap me :3)`}
           aria-label="Bagira the black Persian cat — tap to interact"
-          className="pointer-events-auto relative flex h-12 w-12 cursor-pointer items-end justify-center bg-transparent p-0 outline-none transition-transform hover:scale-105 active:scale-95"
+          className="pointer-events-auto relative flex h-12 w-14 cursor-pointer items-end justify-center bg-transparent p-0 outline-none"
         >
           {/* Floating badge */}
           {badge && (
@@ -480,37 +473,31 @@ export function BagiraPet({
             </span>
           )}
 
-          {/* Sleepy zzz when laying down or napping */}
-          {!bubble && action === 'laying' && (
-            <span className="pointer-events-none absolute -top-1 right-0 text-[10px] font-semibold text-muted animate-pulse">
+          {/* Peaceful floating zZ when curled up asleep */}
+          {!bubble && action === 'sleep' && (
+            <span className="bagira-zzz pointer-events-none absolute -top-1 right-0 text-[10px] font-semibold text-muted">
               zZ
             </span>
           )}
 
-          {/* Subtle loaf indicator when loafing */}
-          {!bubble && action === 'loaf' && (
-            <span className="pointer-events-none absolute -top-0.5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[8.5px] font-medium text-muted/75">
-              loaf :3
-            </span>
-          )}
-
           <div
-            key={`hop-${hopKey}`}
-            className={hopKey > 0 && action !== 'jump' && action !== 'munch' ? 'bagira-hop' : ''}
             style={{
-              transform: `scaleX(${facingLeft ? 1 : -1}) rotate(${action === 'jump' ? tiltAir : restTilt}deg)`,
-              transition: action === 'jump' ? 'none' : 'transform 220ms ease-out',
+              transform: `scaleX(${shouldMirror ? -1 : 1})`,
             }}
           >
             <img
-              src={activeSprite.src}
-              alt={`Bagira (${activeSprite.label})`}
+              src={`/bagira/${style}/${activePose}.png`}
+              alt={`Bagira (${style} ${activePose})`}
               draggable={false}
-              className={`h-12 w-12 object-contain object-bottom ${spriteAnimClass}`}
+              className={`h-12 w-12 object-contain object-bottom ${
+                action === 'sit' || action === 'loaf' || action === 'sleep'
+                  ? 'bagira-breathe'
+                  : ''
+              }`}
               style={{
                 imageRendering: style === 'pixel' ? 'pixelated' : 'auto',
                 filter:
-                  'drop-shadow(0 0 1px rgba(255,255,255,0.22)) drop-shadow(0 3px 4px rgba(0,0,0,0.28))',
+                  'drop-shadow(0 0 1px rgba(255,255,255,0.18)) drop-shadow(0 2px 3px rgba(0,0,0,0.22))',
               }}
             />
           </div>

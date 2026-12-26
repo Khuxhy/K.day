@@ -53,7 +53,7 @@ export function SettingsView({ settings, themes, treats, onChange, onBack }: Set
           </div>
 
           <div
-            className={`grid grid-cols-4 gap-1.5 transition-opacity ${
+            className={`grid grid-cols-2 gap-1.5 transition-opacity ${
               settings.petEnabled ? 'opacity-100' : 'opacity-40'
             }`}
           >
@@ -65,7 +65,7 @@ export function SettingsView({ settings, themes, treats, onChange, onBack }: Set
                   type="button"
                   onClick={() => onChange({ petStyle: opt.id, petEnabled: true })}
                   aria-label={`Choose ${opt.label} Bagira style`}
-                  className={`flex flex-col items-center gap-0.5 rounded-lg border p-1 transition ${
+                  className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
                     selected
                       ? 'border-accent bg-accent-soft text-accent'
                       : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
@@ -75,12 +75,12 @@ export function SettingsView({ settings, themes, treats, onChange, onBack }: Set
                     src={opt.src}
                     alt={opt.label}
                     draggable={false}
-                    className="h-9 w-9 object-contain"
+                    className="h-8 w-8 object-contain"
                     style={{
                       imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
                     }}
                   />
-                  <span className="text-[9.5px] font-medium leading-none">{opt.label}</span>
+                  <span className="text-[11px] font-medium">{opt.label}</span>
                 </button>
               );
             })}

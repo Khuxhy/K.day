@@ -16,7 +16,7 @@ export interface DayMeta {
   sticker?: string;
 }
 
-export type PetStyle = 'pixel' | 'chibi' | 'watercolor' | 'plush';
+export type PetStyle = 'pixel' | 'chibi';
 
 export interface Settings {
   themeId: string;
