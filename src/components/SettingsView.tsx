@@ -178,6 +178,16 @@ export function SettingsView({ settings, themes, onChange, onBack }: SettingsVie
           </label>
 
           <label className="flex cursor-pointer items-center justify-between">
+            <span>Bagira pet companion</span>
+            <input
+              type="checkbox"
+              checked={settings.petEnabled}
+              onChange={(e) => onChange({ petEnabled: e.target.checked })}
+              className="accent-[var(--k-accent)]"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between">
             <span>Launch at login</span>
             <input
               type="checkbox"

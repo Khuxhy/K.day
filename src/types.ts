@@ -28,6 +28,7 @@ export interface Settings {
   launchAtLogin: boolean;
   globalShortcut: string;
   showTrayProgress: boolean;
+  petEnabled: boolean;
 }
 
 export interface AppData {
@@ -71,4 +72,5 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtLogin: false,
   globalShortcut: 'CommandOrControl+Shift+T',
   showTrayProgress: true,
+  petEnabled: true,
 };

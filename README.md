@@ -2,6 +2,23 @@
 
 A tiny, minimal, fun **menu bar / system tray calendar** and daily to-do utility you can download straight from GitHub. No Dock icon, no accounts, no cloud—just your day, tucked quietly at the top (macOS) or bottom-right (Windows/Linux) of your screen.
 
+## Download
+
+Get the latest prebuilt desktop app in one click from GitHub Releases:
+
+[![Download Latest Release](https://img.shields.io/github/v/release/Khuxhy/K.day?label=Download%20k.day&style=for-the-badge)](https://github.com/Khuxhy/K.day/releases/latest)
+
+- **macOS:** download the `.dmg` (universal for Apple Silicon & Intel) and drag **k.day** to Applications.  
+  *First launch note (unsigned build):* if macOS warns about an unidentified developer, right-click **k.day** → **Open** (or run `xattr -cr /Applications/k.day.app`).
+- **Windows:** download the `.msi` or `.exe` installer.
+- **Linux:** download the `.AppImage` or `.deb`.
+
+## Meet Bagira 🐈‍⬛
+
+**Bagira** is my beloved babycat, hope he keeps u company and cheers u up just like he cheers me up.
+
+He's a tiny, optional black Persian cat with orange eyes perched quietly inside **k.day**. Tap him for reactions (sometimes he'll even say *"hi my name is bagira"*), watch him perk up as you check off tasks, and celebrate with you when you clear your day. You can toggle him on or off anytime in **Settings → Bagira pet companion**.
+
 ## Features
 
 - **Menu bar / tray popover** — anchors cleanly beneath (or above) your tray icon and closes on blur or `Esc`.

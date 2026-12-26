@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
+import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
 import { MiniCalendar } from './components/MiniCalendar';
@@ -50,6 +51,7 @@ export default function App() {
   const [sweepExpanded, setSweepExpanded] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
+  const [checkPulse, setCheckPulse] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const allThemes = useMemo(() => [...BUILTIN_THEMES, ...customThemes], [customThemes]);
@@ -209,8 +211,9 @@ export default function App() {
         if (allCleared && toggled.date === todayKey) {
           setConfettiKey((k) => k + 1);
           if (prev.settings.soundEnabled) playAllDoneSound();
-        } else if (prev.settings.soundEnabled) {
-          playCheckSound();
+        } else {
+          setCheckPulse((k) => k + 1);
+          if (prev.settings.soundEnabled) playCheckSound();
         }
       }
 
@@ -461,6 +464,16 @@ export default function App() {
                 isPastDay={selectedDate < todayKey}
               />
             </div>
+
+            {/* Interactive Bagira pet (optional) */}
+            {data.settings.petEnabled && (
+              <BagiraPet
+                checkPulse={checkPulse}
+                allDonePulse={confettiKey}
+                isEmptyDay={selectedTasks.length === 0}
+                hasLeftovers={selectedDate === todayKey && leftovers.length > 0}
+              />
+            )}
 
             {/* Quick Add */}
             <form

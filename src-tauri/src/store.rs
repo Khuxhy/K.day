@@ -22,6 +22,10 @@ pub struct DayMeta {
     pub sticker: Option<String>,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -36,6 +40,8 @@ pub struct Settings {
     pub launch_at_login: bool,
     pub global_shortcut: String,
     pub show_tray_progress: bool,
+    #[serde(default = "default_true")]
+    pub pet_enabled: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +58,7 @@ impl Default for Settings {
             launch_at_login: false,
             global_shortcut: "CommandOrControl+Shift+T".into(),
             show_tray_progress: true,
+            pet_enabled: true,
         }
     }
 }

@@ -113,3 +113,88 @@ textarea {
 .animate-k-confetti {
   animation: k-confetti 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Bagira the black Persian cat animations */
+@keyframes bagira-breathe {
+  0%,
+  100% {
+    transform: scaleY(1) translateY(0);
+  }
+  50% {
+    transform: scaleY(1.03) translateY(-0.5px);
+  }
+}
+
+@keyframes bagira-tail {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+}
+
+@keyframes bagira-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-6px) scale(1.05, 0.96);
+  }
+  65% {
+    transform: translateY(0) scale(0.97, 1.04);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bagira-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes bagira-float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scale(0.7);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.9);
+  }
+}
+
+.bagira-breathe {
+  transform-origin: center bottom;
+  animation: bagira-breathe 3.6s ease-in-out infinite;
+}
+
+.bagira-tail {
+  transform-origin: 48px 34px;
+  animation: bagira-tail 3.2s ease-in-out infinite;
+}
+
+.bagira-hop {
+  animation: bagira-hop 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bagira-blink {
+  transform-origin: center 22px;
+  animation: bagira-blink 4.8s infinite;
+}
+
+.bagira-float {
+  animation: bagira-float-up 950ms ease-out forwards;
+}
