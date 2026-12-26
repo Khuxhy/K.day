@@ -77,8 +77,8 @@ const TREAT_LINES = [
 ];
 
 const FEAST_LINES = [
-  'all done! FEAST TIME!! :D',
-  'triple treat party!! =^.^=',
+  'all done! tuna time!! :D',
+  'today is cleared!! =^.^=',
   '100%!! best day ever ^_^',
 ];
 
@@ -358,7 +358,7 @@ export function BagiraPet({
     }
     prevAllDonePulseRef.current = allDonePulse;
     const text = FEAST_LINES[Math.floor(Math.random() * FEAST_LINES.length)];
-    dropTreats(3, text, 3200);
+    dropTreats(1, text, 3000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allDonePulse]);
 
