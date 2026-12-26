@@ -55,6 +55,7 @@ export default function App() {
   const [confettiKey, setConfettiKey] = useState(0);
   const [checkPulse, setCheckPulse] = useState(0);
   const [undoState, setUndoState] = useState<{ task: Task; index: number } | null>(null);
+  const [confirmFutureTask, setConfirmFutureTask] = useState<Task | null>(null);
   const undoTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -116,11 +117,13 @@ export default function App() {
     saveAppData(data);
   }, [data, loaded]);
 
-  // Escape closes popover or returns from settings
+  // Escape closes modal, sticker picker, popover, or returns from settings
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (stickerOpen) {
+      if (confirmFutureTask) {
+        setConfirmFutureTask(null);
+      } else if (stickerOpen) {
         setStickerOpen(false);
       } else if (view === 'settings') {
         setView('main');
@@ -130,7 +133,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, stickerOpen]);
+  }, [view, stickerOpen, confirmFutureTask]);
 
   // Focus quick-add input when triggered via Tauri global shortcut
   useEffect(() => {
@@ -204,7 +207,7 @@ export default function App() {
     setDraft('');
   };
 
-  const toggleTask = (taskId: string) => {
+  const performToggleTask = (taskId: string) => {
     const target = data.tasks.find((t) => t.id === taskId);
     if (!target) return;
     const nextCompleted = !target.completed;
@@ -272,6 +275,17 @@ export default function App() {
         if (data.settings.soundEnabled) playCheckSound();
       }
     }
+  };
+
+  const toggleTask = (taskId: string) => {
+    const target = data.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    // Ask for confirmation before completing a task scheduled in the future
+    if (!target.completed && target.date && target.date > todayKey) {
+      setConfirmFutureTask(target);
+      return;
+    }
+    performToggleTask(taskId);
   };
 
   const editTaskTitle = (taskId: string, title: string) => {
@@ -416,6 +430,54 @@ export default function App() {
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-bg text-text shadow-popover">
       <ConfettiBurst triggerKey={confettiKey} />
+
+      {/* Confirm completing a future-scheduled task */}
+      {confirmFutureTask && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={() => setConfirmFutureTask(null)}
+        >
+          <div
+            className="animate-k-fade-up w-full max-w-[270px] rounded-2xl border border-border bg-surface p-4 text-center shadow-popover"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[13px] font-semibold text-text">Scheduled for later</div>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+              This task is scheduled on{' '}
+              <span className="font-medium text-text">
+                {confirmFutureTask.date
+                  ? parseDateKey(confirmFutureTask.date).toLocaleDateString(undefined, {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                    })
+                  : 'a future date'}
+              </span>
+              . Do you still want to check it off?
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmFutureTask(null)}
+                className="flex-1 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-text transition hover:bg-border"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = confirmFutureTask.id;
+                  setConfirmFutureTask(null);
+                  performToggleTask(id);
+                }}
+                className="flex-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11.5px] font-medium text-accent-fg transition hover:opacity-90"
+              >
+                Yes, complete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Free-roaming full-screen Bagira overlay (optional) */}
       {view === 'main' && data.settings.petEnabled && (
