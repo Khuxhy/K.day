@@ -50,6 +50,25 @@ body.browser-preview #root {
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
 }
 
+/* Full-screen edge-to-edge layout on mobile phones (Android/iOS) */
+@media (max-width: 520px) {
+  body.browser-preview {
+    background: var(--k-bg);
+    display: block;
+  }
+  body.browser-preview #root {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+.k-safe-area {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 input,
 textarea {
   user-select: text;

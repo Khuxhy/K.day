@@ -20,6 +20,7 @@ import {
 import { playAllDoneSound, playCheckSound } from './lib/sound';
 import {
   hideWindow,
+  isMobile,
   isTauri,
   loadAppData,
   loadCustomThemes,
@@ -427,8 +428,14 @@ export default function App() {
     setCustomThemes(extras);
   };
 
+  const mobile = isMobile();
+
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-bg text-text shadow-popover">
+    <div
+      className={`relative flex h-full w-full flex-col overflow-hidden bg-bg text-text ${
+        mobile ? 'k-safe-area rounded-none border-0' : 'rounded-card border border-border shadow-popover'
+      }`}
+    >
       <ConfettiBurst triggerKey={confettiKey} />
 
       {/* Confirm completing a future-scheduled task */}
