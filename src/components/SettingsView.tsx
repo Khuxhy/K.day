@@ -227,71 +227,70 @@ export function SettingsView({ settings, themes, treats, onChange, onBack }: Set
             />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between">
-            <span>Show progress in tray icon</span>
-            <input
-              type="checkbox"
-              checked={settings.showTrayProgress}
-              onChange={(e) => onChange({ showTrayProgress: e.target.checked })}
-              className="accent-[var(--k-accent)]"
-            />
-          </label>
+          {desktop && (
+            <>
+              <label className="flex cursor-pointer items-center justify-between">
+                <span>Show progress in tray icon</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showTrayProgress}
+                  onChange={(e) => onChange({ showTrayProgress: e.target.checked })}
+                  className="accent-[var(--k-accent)]"
+                />
+              </label>
 
-          <label className="flex cursor-pointer items-center justify-between">
-            <span>Launch at login</span>
-            <input
-              type="checkbox"
-              checked={settings.launchAtLogin}
-              onChange={async (e) => {
-                const next = e.target.checked;
-                onChange({ launchAtLogin: next });
-                await syncAutostart(next);
-              }}
-              className="accent-[var(--k-accent)]"
-            />
-          </label>
+              <label className="flex cursor-pointer items-center justify-between">
+                <span>Launch at login</span>
+                <input
+                  type="checkbox"
+                  checked={settings.launchAtLogin}
+                  onChange={async (e) => {
+                    const next = e.target.checked;
+                    onChange({ launchAtLogin: next });
+                    await syncAutostart(next);
+                  }}
+                  className="accent-[var(--k-accent)]"
+                />
+              </label>
 
-          <div className="flex items-center justify-between text-[11px] text-muted">
-            <span>Quick-add shortcut</span>
-            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text">
-              {settings.globalShortcut.replace('CommandOrControl', '⌘/Ctrl')}
-            </kbd>
-          </div>
-        </section>
-
-        {/* Local Files */}
-        <section className="space-y-1.5 border-t border-border pt-3">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
-            Local-first files
-          </span>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              disabled={!desktop}
-              onClick={() => openDataFolder()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2 disabled:opacity-45"
-            >
-              <FolderOpen className="h-3.5 w-3.5 text-muted" /> Data folder
-            </button>
-            <button
-              type="button"
-              disabled={!desktop}
-              onClick={() => openThemesFolder()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2 disabled:opacity-45"
-            >
-              <Palette className="h-3.5 w-3.5 text-muted" /> Themes folder
-            </button>
-          </div>
-          {!desktop && (
-            <p className="text-[10px] text-muted">
-              Browser preview mode — data is saved to localStorage.
-            </p>
+              <div className="flex items-center justify-between text-[11px] text-muted">
+                <span>Quick-add shortcut</span>
+                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text">
+                  {settings.globalShortcut.replace('CommandOrControl', '⌘/Ctrl')}
+                </kbd>
+              </div>
+            </>
           )}
         </section>
+
+        {/* Local Files (desktop only — no disabled clutter in browser preview) */}
+        {desktop && (
+          <section className="space-y-1.5 border-t border-border pt-3">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              Local-first files
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => openDataFolder()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-muted" /> Data folder
+              </button>
+              <button
+                type="button"
+                onClick={() => openThemesFolder()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
+              >
+                <Palette className="h-3.5 w-3.5 text-muted" /> Themes folder
+              </button>
+            </div>
+          </section>
+        )}
       </div>
 
-      <div className="border-t border-border px-3 py-2 text-center text-[10px] text-muted">
-        k.day · local-first menu bar planner
+      <div className="border-t border-border px-3 py-2 text-center text-[10.5px] font-medium text-muted">
+        k.day by khuxhy
       </div>
     </div>
   );
