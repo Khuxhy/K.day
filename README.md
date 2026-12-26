@@ -21,20 +21,24 @@ Click your platform below to download **k.day v0.1.0** directly:
   <a href="https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day_0.1.0_amd64.AppImage">
     <img src="https://img.shields.io/badge/Download_for_Linux-.AppImage-4B5563?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux (.AppImage)" />
   </a>
+  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_android_arm64.apk">
+    <img src="https://img.shields.io/badge/Download_for_Android-.apk-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android (.apk)" />
+  </a>
 </p>
 
-All builds & checksums: [Releases → v0.1.0](https://github.com/Khuxhy/K.day/releases/latest)
+All builds & checksums: [Releases → latest](https://github.com/Khuxhy/K.day/releases/latest)
 
 - **macOS:** download the `.dmg` (universal for Apple Silicon & Intel) and drag **k.day** to Applications.  
   *First launch note (unsigned build):* if macOS warns about an unidentified developer, right-click **k.day** → **Open** (or run `xattr -cr /Applications/k.day.app`).
 - **Windows:** download `.exe` (above) or [`.msi`](https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day_0.1.0_x64_en-US.msi).
 - **Linux:** download `.deb`, `.AppImage`, or [`.rpm`](https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day-0.1.0-1.x86_64.rpm).
+- **Android:** download the `.apk` (ARM64) above on your phone and tap to install *(allow "Install unknown apps" if prompted)*.
 
 ## Meet Bagira 🐈‍⬛
 
 **Bagira** is my beloved babycat, hope he keeps u company and cheers u up just like he cheers me up.
 
-He's a tiny, optional black Persian cat with orange eyes animated with **real pose-by-pose cat sprites** (`sit`, alternating `walk`, mid-air `jump`, play-bow `stretch`, tucked `loaf`, and curled-up `sleep`!). Every task you complete feeds him a **treat** (`🐟`, `🍣`, `🍤`, `🍗`), tap him for varied emoticon chats (including *"hi my name is bagira :3"*), and pick between **Pixel** and **Chibi** styles or toggle him on/off anytime using the **cat icon in the header** or at the top of **Settings**.
+He's a tiny, optional black Persian cat with orange eyes animated with **real pose-by-pose cat sprites** (`sit`, alternating `walk`, mid-air `jump`, play-bow `stretch`, tucked `loaf`, and curled-up `sleep`!). Every task you complete feeds him a **treat** (`🐟`, `🍣`, `🍤`, `🍗`), tap him for varied emoticon chats (including *"hi my name is bagira :3"*), and pick between **Pixel** and **Chibi** styles or toggle him on/off anytime at the top of **Settings**.
 
 ## Features
 

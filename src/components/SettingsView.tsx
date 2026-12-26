@@ -1,6 +1,6 @@
 import { ArrowLeft, Cat, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
-import { isTauri, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
+import { isDesktopApp, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
 import type { AppData, Settings, ThemeDefinition } from '../types';
 
 interface SettingsViewProps {
@@ -24,7 +24,7 @@ export function SettingsView({
   onReloadThemes,
   onBack,
 }: SettingsViewProps) {
-  const desktop = isTauri();
+  const desktop = isDesktopApp();
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
