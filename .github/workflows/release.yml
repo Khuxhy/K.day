@@ -55,7 +55,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'k.day v__VERSION__'
-          releaseBody: 'Download k.day for macOS (menu bar), Windows (system tray), or Linux.'
-          releaseDraft: true
+          releaseBody: 'Download k.day for macOS (menu bar), Windows (system tray), or Linux. Say hi to Bagira!'
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

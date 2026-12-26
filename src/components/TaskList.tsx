@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Clock, MoreHorizontal, Trash2, CalendarPlus, ArrowRight, Pencil } from 'lucide-react';
+import { Check, Clock, MoreHorizontal, Trash2, CalendarPlus, ArrowRight, Pencil, Repeat } from 'lucide-react';
 import type { Task } from '../types';
 
 interface TaskListProps {
@@ -10,6 +10,7 @@ interface TaskListProps {
   onSnooze: (taskId: string, mode: 'tomorrow' | 'next-monday' | 'someday') => void;
   onCarryToToday: (taskId: string) => void;
   onDelete: (taskId: string) => void;
+  onReorder: (fromId: string, toId: string) => void;
   isPastDay: boolean;
 }
 
@@ -20,12 +21,19 @@ export function TaskList({
   onSnooze,
   onCarryToToday,
   onDelete,
+  onReorder,
   isPastDay,
 }: TaskListProps) {
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [menuState, setMenuState] = useState<{
+    id: string;
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [poppedId, setPoppedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   if (tasks.length === 0) {
     return (
@@ -50,7 +58,26 @@ export function TaskList({
               e.dataTransfer.setData('text/plain', task.id);
               e.dataTransfer.effectAllowed = 'move';
             }}
-            className="group relative flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface-2/80"
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverId !== task.id) setDragOverId(task.id);
+            }}
+            onDragLeave={() => {
+              if (dragOverId === task.id) setDragOverId(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const fromId = e.dataTransfer.getData('text/plain');
+              setDragOverId(null);
+              if (fromId && fromId !== task.id) {
+                onReorder(fromId, task.id);
+              }
+            }}
+            onDragEnd={() => setDragOverId(null)}
+            className={`group relative flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-surface-2/80 ${
+              dragOverId === task.id ? 'ring-1 ring-accent bg-accent-soft/40' : ''
+            }`}
           >
             <button
               type="button"
@@ -103,12 +130,18 @@ export function TaskList({
                 </div>
               )}
 
-              {(task.time || task.carryCount > 0 || stale) && (
+              {(task.time || task.recurrence || task.carryCount > 0 || stale) && (
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
                   {task.time && (
                     <span className="inline-flex items-center gap-0.5 text-muted">
                       <Clock className="h-2.5 w-2.5" />
                       {task.time}
+                    </span>
+                  )}
+                  {task.recurrence && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-accent-soft px-1 py-px text-accent">
+                      <Repeat className="h-2.5 w-2.5" />
+                      {task.recurrence}
                     </span>
                   )}
                   {task.carryCount > 0 && (
@@ -137,71 +170,100 @@ export function TaskList({
               )}
               <button
                 type="button"
-                onClick={() => setMenuOpenId(menuOpenId === task.id ? null : task.id)}
+                onClick={(e) => {
+                  if (menuState?.id === task.id) {
+                    setMenuState(null);
+                    return;
+                  }
+                  const btnRect = e.currentTarget.getBoundingClientRect();
+                  const cardEl = e.currentTarget.closest('.shadow-popover');
+                  const cardBottom = cardEl
+                    ? cardEl.getBoundingClientRect().bottom
+                    : window.innerHeight;
+                  const MENU_W = 144;
+                  const MENU_H = 178;
+                  const openUp = cardBottom - btnRect.bottom < MENU_H && btnRect.top > MENU_H;
+                  setMenuState({
+                    id: task.id,
+                    top: openUp ? btnRect.top - 6 : btnRect.bottom + 4,
+                    left: Math.max(8, btnRect.right - MENU_W),
+                    openUp,
+                  });
+                }}
                 className="rounded p-1 text-muted transition hover:bg-surface hover:text-text"
                 aria-label="Task actions"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
 
-              {menuOpenId === task.id && (
-                <div
-                  className="animate-k-fade-up absolute right-0 top-6 z-30 w-36 rounded-xl border border-border bg-surface p-1 text-[11px] shadow-popover"
-                  onMouseLeave={() => setMenuOpenId(null)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditDraft(task.title);
-                      setEditingId(task.id);
-                      setMenuOpenId(null);
+              {menuState?.id === task.id && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setMenuState(null)}
+                  />
+                  <div
+                    className="animate-k-fade-up fixed z-50 w-36 rounded-xl border border-border bg-surface p-1 text-[11px] shadow-popover"
+                    style={{
+                      left: menuState.left,
+                      top: menuState.openUp ? undefined : menuState.top,
+                      bottom: menuState.openUp ? window.innerHeight - menuState.top : undefined,
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
                   >
-                    <Pencil className="h-3 w-3 text-muted" /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSnooze(task.id, 'tomorrow');
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
-                  >
-                    <CalendarPlus className="h-3 w-3 text-muted" /> Tomorrow
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSnooze(task.id, 'next-monday');
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
-                  >
-                    <CalendarPlus className="h-3 w-3 text-muted" /> Next Mon
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSnooze(task.id, 'someday');
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
-                  >
-                    <CalendarPlus className="h-3 w-3 text-muted" /> Someday
-                  </button>
-                  <div className="my-1 h-px bg-border" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDelete(task.id);
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-danger hover:bg-danger/10"
-                  >
-                    <Trash2 className="h-3 w-3" /> Delete
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditDraft(task.title);
+                        setEditingId(task.id);
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <Pencil className="h-3 w-3 text-muted" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSnooze(task.id, 'tomorrow');
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-muted" /> Tomorrow
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSnooze(task.id, 'next-monday');
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-muted" /> Next Mon
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSnooze(task.id, 'someday');
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-muted" /> Someday
+                    </button>
+                    <div className="my-1 h-px bg-border" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDelete(task.id);
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-danger hover:bg-danger/10"
+                    >
+                      <Trash2 className="h-3 w-3" /> Delete
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </li>

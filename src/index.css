@@ -113,3 +113,95 @@ textarea {
 .animate-k-confetti {
   animation: k-confetti 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Bagira authentic sprite-frame micro-motion (no rubbery squishing!) */
+@keyframes bagira-breathe-subtle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.8px);
+  }
+}
+
+@keyframes bagira-float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scale(0.75);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.9);
+  }
+}
+
+/* Falling treat/food toward Bagira */
+@keyframes bagira-treat-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-52px) rotate(-22deg) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-30px) rotate(10deg) scale(1.12);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(2px) rotate(-6deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) rotate(0deg) scale(0.25);
+  }
+}
+
+/* Tiny dust puff on landing */
+@keyframes bagira-dust {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.5) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-3px);
+  }
+}
+
+@keyframes bagira-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 2px) scale(0.8);
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -14px) scale(1.05);
+  }
+}
+
+.bagira-breathe {
+  animation: bagira-breathe-subtle 3.2s ease-in-out infinite;
+}
+
+.bagira-float {
+  animation: bagira-float-up 950ms ease-out forwards;
+}
+
+.bagira-treat {
+  animation: bagira-treat-drop 1.05s cubic-bezier(0.28, 0.84, 0.42, 1) forwards;
+}
+
+.bagira-dust {
+  animation: bagira-dust 480ms ease-out forwards;
+}
+
+.bagira-zzz {
+  animation: bagira-zzz 2.4s ease-in-out infinite;
+}

@@ -1,16 +1,56 @@
-import { ArrowLeft, FolderOpen, Palette } from 'lucide-react';
+import { ArrowLeft, Cat, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
+import { BAGIRA_STYLES } from './BagiraPet';
 import { isTauri, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
-import type { Settings, ThemeDefinition } from '../types';
+import type { AppData, Settings, ThemeDefinition } from '../types';
 
 interface SettingsViewProps {
   settings: Settings;
   themes: ThemeDefinition[];
+  treats: number;
+  data: AppData;
   onChange: (patch: Partial<Settings>) => void;
+  onImportData: (imported: AppData) => void;
+  onReloadThemes: () => void;
   onBack: () => void;
 }
 
-export function SettingsView({ settings, themes, onChange, onBack }: SettingsViewProps) {
+export function SettingsView({
+  settings,
+  themes,
+  treats,
+  data,
+  onChange,
+  onImportData,
+  onReloadThemes,
+  onBack,
+}: SettingsViewProps) {
   const desktop = isTauri();
+
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `k-day-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as AppData;
+        if (parsed && Array.isArray(parsed.tasks)) {
+          onImportData(parsed);
+        }
+      } catch {
+        // Ignore malformed JSON silently
+      }
+    };
+    reader.readAsText(file);
+  };
 
   return (
     <div className="animate-k-fade-up flex h-full flex-col">
@@ -27,6 +67,64 @@ export function SettingsView({ settings, themes, onChange, onBack }: SettingsVie
       </div>
 
       <div className="k-scroll flex-1 space-y-4 overflow-y-auto px-3 py-3 text-[12px]">
+        {/* Bagira Companion (front and center with 4-style picker!) */}
+        <section className="space-y-2 rounded-xl border border-border bg-surface px-2.5 py-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Cat className="h-4 w-4" />
+              </span>
+              <div className="leading-tight">
+                <div className="text-[12px] font-medium text-text">Bagira cat companion</div>
+                <div className="text-[10px] text-muted">
+                  {settings.petEnabled
+                    ? `🐟 ${treats} treat${treats === 1 ? '' : 's'} fed · pick style :3`
+                    : 'Off — turn on to hang out with Bagira'}
+                </div>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.petEnabled}
+              aria-label="Bagira cat companion"
+              onChange={(e) => onChange({ petEnabled: e.target.checked })}
+              className="h-4 w-4 cursor-pointer accent-[var(--k-accent)]"
+            />
+          </div>
+
+          {settings.petEnabled && (
+            <div className="grid grid-cols-2 gap-1.5">
+              {BAGIRA_STYLES.map((opt) => {
+                const selected = settings.petStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChange({ petStyle: opt.id })}
+                    aria-label={`Choose ${opt.label} Bagira style`}
+                    className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
+                      selected
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
+                    }`}
+                  >
+                    <img
+                      src={opt.src}
+                      alt={opt.label}
+                      draggable={false}
+                      className="h-8 w-8 object-contain"
+                      style={{
+                        imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
+                      }}
+                    />
+                    <span className="text-[11px] font-medium">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
         {/* Themes */}
         <section>
           <div className="mb-2 flex items-center justify-between">
@@ -167,71 +265,105 @@ export function SettingsView({ settings, themes, onChange, onBack }: SettingsVie
             />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between">
-            <span>Show progress in tray icon</span>
-            <input
-              type="checkbox"
-              checked={settings.showTrayProgress}
-              onChange={(e) => onChange({ showTrayProgress: e.target.checked })}
-              className="accent-[var(--k-accent)]"
-            />
-          </label>
+          {desktop && (
+            <>
+              <label className="flex cursor-pointer items-center justify-between">
+                <span>Show progress in tray icon</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showTrayProgress}
+                  onChange={(e) => onChange({ showTrayProgress: e.target.checked })}
+                  className="accent-[var(--k-accent)]"
+                />
+              </label>
 
-          <label className="flex cursor-pointer items-center justify-between">
-            <span>Launch at login</span>
-            <input
-              type="checkbox"
-              checked={settings.launchAtLogin}
-              onChange={async (e) => {
-                const next = e.target.checked;
-                onChange({ launchAtLogin: next });
-                await syncAutostart(next);
-              }}
-              className="accent-[var(--k-accent)]"
-            />
-          </label>
+              <label className="flex cursor-pointer items-center justify-between">
+                <span>Launch at login</span>
+                <input
+                  type="checkbox"
+                  checked={settings.launchAtLogin}
+                  onChange={async (e) => {
+                    const next = e.target.checked;
+                    onChange({ launchAtLogin: next });
+                    await syncAutostart(next);
+                  }}
+                  className="accent-[var(--k-accent)]"
+                />
+              </label>
 
-          <div className="flex items-center justify-between text-[11px] text-muted">
-            <span>Quick-add shortcut</span>
-            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text">
-              {settings.globalShortcut.replace('CommandOrControl', '⌘/Ctrl')}
-            </kbd>
-          </div>
+              <div className="flex items-center justify-between text-[11px] text-muted">
+                <span>Quick-add shortcut</span>
+                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text">
+                  {settings.globalShortcut.replace('CommandOrControl', '⌘/Ctrl')}
+                </kbd>
+              </div>
+            </>
+          )}
         </section>
 
-        {/* Local Files */}
+        {/* Backup (works everywhere — desktop & browser!) */}
         <section className="space-y-1.5 border-t border-border pt-3">
           <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
-            Local-first files
+            Backup
           </span>
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              disabled={!desktop}
-              onClick={() => openDataFolder()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2 disabled:opacity-45"
+              onClick={handleExport}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
             >
-              <FolderOpen className="h-3.5 w-3.5 text-muted" /> Data folder
+              <Download className="h-3.5 w-3.5 text-muted" /> Export JSON
             </button>
+            <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2">
+              <Upload className="h-3.5 w-3.5 text-muted" /> Import JSON
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  handleImport(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* Local Files (desktop only — no disabled clutter in browser preview) */}
+        {desktop && (
+          <section className="space-y-1.5 border-t border-border pt-3">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              Local-first files
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => openDataFolder()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-muted" /> Data folder
+              </button>
+              <button
+                type="button"
+                onClick={() => openThemesFolder()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
+              >
+                <Palette className="h-3.5 w-3.5 text-muted" /> Themes folder
+              </button>
+            </div>
             <button
               type="button"
-              disabled={!desktop}
-              onClick={() => openThemesFolder()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2 disabled:opacity-45"
+              onClick={onReloadThemes}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2"
             >
-              <Palette className="h-3.5 w-3.5 text-muted" /> Themes folder
+              <RefreshCw className="h-3 w-3 text-muted" /> Reload custom themes
             </button>
-          </div>
-          {!desktop && (
-            <p className="text-[10px] text-muted">
-              Browser preview mode — data is saved to localStorage.
-            </p>
-          )}
-        </section>
+          </section>
+        )}
       </div>
 
-      <div className="border-t border-border px-3 py-2 text-center text-[10px] text-muted">
-        k.day · local-first menu bar planner
+      <div className="border-t border-border px-3 py-2 text-center text-[10.5px] font-medium text-muted">
+        k.day by khuxhy
       </div>
     </div>
   );

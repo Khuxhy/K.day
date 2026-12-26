@@ -10,8 +10,12 @@ pub struct Task {
     pub title: String,
     pub date: Option<String>,
     pub time: Option<String>,
+    #[serde(default)]
+    pub recurrence: Option<String>,
     pub completed: bool,
     pub completed_at: Option<String>,
+    #[serde(default)]
+    pub treat_awarded: bool,
     pub carry_count: u32,
     pub original_date: Option<String>,
     pub created_at: String,
@@ -20,6 +24,14 @@ pub struct Task {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DayMeta {
     pub sticker: Option<String>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_pet_style() -> String {
+    "chibi".into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,6 +48,10 @@ pub struct Settings {
     pub launch_at_login: bool,
     pub global_shortcut: String,
     pub show_tray_progress: bool,
+    #[serde(default = "default_true")]
+    pub pet_enabled: bool,
+    #[serde(default = "default_pet_style")]
+    pub pet_style: String,
 }
 
 impl Default for Settings {
@@ -52,6 +68,8 @@ impl Default for Settings {
             launch_at_login: false,
             global_shortcut: "CommandOrControl+Shift+T".into(),
             show_tray_progress: true,
+            pet_enabled: true,
+            pet_style: "chibi".into(),
         }
     }
 }
@@ -62,6 +80,8 @@ pub struct AppData {
     pub tasks: Vec<Task>,
     pub day_meta: std::collections::HashMap<String, DayMeta>,
     pub settings: Settings,
+    #[serde(default)]
+    pub pet_treats: u32,
 }
 
 pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {

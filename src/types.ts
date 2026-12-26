@@ -1,3 +1,5 @@
+export type TaskRecurrence = 'daily' | 'weekdays' | 'weekly';
+
 export interface Task {
   id: string;
   title: string;
@@ -5,8 +7,12 @@ export interface Task {
   date: string | null;
   /** Optional HH:mm (24h) reminder time */
   time: string | null;
+  /** Optional automatic recurrence rule */
+  recurrence?: TaskRecurrence | null;
   completed: boolean;
   completedAt: string | null;
+  /** True once this task has contributed +1 to Bagira's treat count */
+  treatAwarded?: boolean;
   carryCount: number;
   originalDate: string | null;
   createdAt: string;
@@ -15,6 +21,8 @@ export interface Task {
 export interface DayMeta {
   sticker?: string;
 }
+
+export type PetStyle = 'pixel' | 'chibi';
 
 export interface Settings {
   themeId: string;
@@ -28,12 +36,15 @@ export interface Settings {
   launchAtLogin: boolean;
   globalShortcut: string;
   showTrayProgress: boolean;
+  petEnabled: boolean;
+  petStyle: PetStyle;
 }
 
 export interface AppData {
   tasks: Task[];
   dayMeta: Record<string, DayMeta>;
   settings: Settings;
+  petTreats: number;
 }
 
 export interface ThemeDefinition {
@@ -71,4 +82,6 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtLogin: false,
   globalShortcut: 'CommandOrControl+Shift+T',
   showTrayProgress: true,
+  petEnabled: true,
+  petStyle: 'chibi',
 };

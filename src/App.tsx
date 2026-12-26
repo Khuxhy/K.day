@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
+import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
 import { MiniCalendar } from './components/MiniCalendar';
@@ -11,6 +12,7 @@ import {
   addDays,
   formatDayHeading,
   getNextMonday,
+  getNextOccurrence,
   getTodayKey,
   parseDateKey,
   parseTaskInput,
@@ -38,6 +40,7 @@ export default function App() {
     tasks: [],
     dayMeta: {},
     settings: DEFAULT_SETTINGS,
+    petTreats: 0,
   });
   const [loaded, setLoaded] = useState(false);
   const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>([]);
@@ -50,6 +53,10 @@ export default function App() {
   const [sweepExpanded, setSweepExpanded] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
+  const [checkPulse, setCheckPulse] = useState(0);
+  const [undoState, setUndoState] = useState<{ task: Task; index: number } | null>(null);
+  const [confirmFutureTask, setConfirmFutureTask] = useState<Task | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const allThemes = useMemo(() => [...BUILTIN_THEMES, ...customThemes], [customThemes]);
@@ -84,6 +91,13 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
+  // Clean up undo toast timer on unmount
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    };
+  }, []);
+
   // Apply active theme + react to OS dark/light changes
   useEffect(() => {
     const apply = () => {
@@ -103,11 +117,13 @@ export default function App() {
     saveAppData(data);
   }, [data, loaded]);
 
-  // Escape closes popover or returns from settings
+  // Escape closes modal, sticker picker, popover, or returns from settings
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (stickerOpen) {
+      if (confirmFutureTask) {
+        setConfirmFutureTask(null);
+      } else if (stickerOpen) {
         setStickerOpen(false);
       } else if (view === 'settings') {
         setView('main');
@@ -117,7 +133,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, stickerOpen]);
+  }, [view, stickerOpen, confirmFutureTask]);
 
   // Focus quick-add input when triggered via Tauri global shortcut
   useEffect(() => {
@@ -174,6 +190,7 @@ export default function App() {
       title: parsed.title,
       date: parsed.date,
       time: parsed.time,
+      recurrence: parsed.recurrence,
       completed: false,
       completedAt: null,
       carryCount: 0,
@@ -190,32 +207,85 @@ export default function App() {
     setDraft('');
   };
 
-  const toggleTask = (taskId: string) => {
-    setData((prev) => {
-      const nextTasks = prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const nextCompleted = !t.completed;
-        return {
-          ...t,
-          completed: nextCompleted,
-          completedAt: nextCompleted ? new Date().toISOString() : null,
-        };
-      });
+  const performToggleTask = (taskId: string) => {
+    const target = data.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    const nextCompleted = !target.completed;
+    const earnedNewTreat = nextCompleted && !target.treatAwarded;
 
-      const toggled = nextTasks.find((t) => t.id === taskId);
-      if (toggled?.completed) {
-        const dayList = nextTasks.filter((t) => t.date === toggled.date);
-        const allCleared = dayList.length > 0 && dayList.every((t) => t.completed);
-        if (allCleared && toggled.date === todayKey) {
-          setConfettiKey((k) => k + 1);
-          if (prev.settings.soundEnabled) playAllDoneSound();
-        } else if (prev.settings.soundEnabled) {
-          playCheckSound();
-        }
+    const nextTasks = data.tasks.map((t) => {
+      if (t.id !== taskId) return t;
+      return {
+        ...t,
+        completed: nextCompleted,
+        completedAt: nextCompleted ? new Date().toISOString() : null,
+        treatAwarded: t.treatAwarded || nextCompleted,
+      };
+    });
+
+    let finalTasks = nextTasks;
+    let nextTreats = data.petTreats ?? 0;
+
+    if (nextCompleted) {
+      if (earnedNewTreat) {
+        nextTreats += 1;
       }
 
-      return { ...prev, tasks: nextTasks };
-    });
+      // Auto-schedule next occurrence for recurring tasks (avoid duplicates)
+      if (target.recurrence && target.date) {
+        const nextDate = getNextOccurrence(target.date, target.recurrence);
+        const alreadyExists = nextTasks.some(
+          (t) =>
+            !t.completed &&
+            t.date === nextDate &&
+            t.title === target.title &&
+            t.recurrence === target.recurrence,
+        );
+        if (!alreadyExists) {
+          finalTasks = [
+            ...nextTasks,
+            {
+              id: makeId(),
+              title: target.title,
+              date: nextDate,
+              time: target.time,
+              recurrence: target.recurrence,
+              completed: false,
+              completedAt: null,
+              carryCount: 0,
+              originalDate: nextDate,
+              createdAt: new Date().toISOString(),
+            },
+          ];
+        }
+      }
+    }
+
+    setData((prev) => ({ ...prev, tasks: finalTasks, petTreats: nextTreats }));
+
+    // Trigger celebration/sound outside state updater so StrictMode never double-fires
+    if (nextCompleted) {
+      const dayList = finalTasks.filter((t) => t.date === target.date);
+      const allCleared = dayList.length > 0 && dayList.every((t) => t.completed);
+      if (allCleared && target.date === todayKey) {
+        setConfettiKey((k) => k + 1);
+        if (data.settings.soundEnabled) playAllDoneSound();
+      } else {
+        setCheckPulse((k) => k + 1);
+        if (data.settings.soundEnabled) playCheckSound();
+      }
+    }
+  };
+
+  const toggleTask = (taskId: string) => {
+    const target = data.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    // Ask for confirmation before completing a task scheduled in the future
+    if (!target.completed && target.date && target.date > todayKey) {
+      setConfirmFutureTask(target);
+      return;
+    }
+    performToggleTask(taskId);
   };
 
   const editTaskTitle = (taskId: string, title: string) => {
@@ -269,7 +339,55 @@ export default function App() {
   };
 
   const deleteTask = (taskId: string) => {
-    setData((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => t.id !== taskId) }));
+    setData((prev) => {
+      const idx = prev.tasks.findIndex((t) => t.id === taskId);
+      if (idx === -1) return prev;
+      const removed = prev.tasks[idx];
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      setUndoState({ task: removed, index: idx });
+      undoTimerRef.current = window.setTimeout(() => setUndoState(null), 4500);
+      return { ...prev, tasks: prev.tasks.filter((t) => t.id !== taskId) };
+    });
+  };
+
+  const undoDelete = () => {
+    if (!undoState) return;
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    const { task, index } = undoState;
+    setData((prev) => {
+      if (prev.tasks.some((t) => t.id === task.id)) return prev;
+      const next = [...prev.tasks];
+      next.splice(Math.min(index, next.length), 0, task);
+      return { ...prev, tasks: next };
+    });
+    setUndoState(null);
+  };
+
+  const reorderTask = (fromId: string, toId: string) => {
+    setData((prev) => {
+      const fromIdx = prev.tasks.findIndex((t) => t.id === fromId);
+      const toIdx = prev.tasks.findIndex((t) => t.id === toId);
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
+      const next = [...prev.tasks];
+      const [moved] = next.splice(fromIdx, 1);
+      // If dragging from Someday or another day onto a task in selectedDate, move its date cleanly
+      moved.date = prev.tasks[toIdx].date;
+      next.splice(toIdx, 0, moved);
+      return { ...prev, tasks: next };
+    });
+  };
+
+  const importData = (imported: AppData) => {
+    const mergedSettings = { ...DEFAULT_SETTINGS, ...(imported.settings ?? {}) };
+    if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
+      mergedSettings.petStyle = 'chibi';
+    }
+    setData({
+      tasks: imported.tasks,
+      dayMeta: imported.dayMeta ?? {},
+      settings: mergedSettings,
+      petTreats: typeof imported.petTreats === 'number' ? imported.petTreats : 0,
+    });
   };
 
   const setSticker = (dateKey: string, sticker: string | undefined) => {
@@ -304,21 +422,84 @@ export default function App() {
     year: 'numeric',
   });
 
-  const cycleThemeQuick = () => {
-    const idx = allThemes.findIndex((t) => t.id === data.settings.themeId);
-    const next = allThemes[(idx + 1) % allThemes.length];
-    updateSettings({ themeId: next.id, autoSystemTheme: false });
+  const reloadCustomThemes = async () => {
+    const extras = await loadCustomThemes();
+    setCustomThemes(extras);
   };
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-bg text-text shadow-popover">
       <ConfettiBurst triggerKey={confettiKey} />
 
+      {/* Confirm completing a future-scheduled task */}
+      {confirmFutureTask && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={() => setConfirmFutureTask(null)}
+        >
+          <div
+            className="animate-k-fade-up w-full max-w-[270px] rounded-2xl border border-border bg-surface p-4 text-center shadow-popover"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[13px] font-semibold text-text">Scheduled for later</div>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+              This task is scheduled on{' '}
+              <span className="font-medium text-text">
+                {confirmFutureTask.date
+                  ? parseDateKey(confirmFutureTask.date).toLocaleDateString(undefined, {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                    })
+                  : 'a future date'}
+              </span>
+              . Do you still want to check it off?
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmFutureTask(null)}
+                className="flex-1 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-text transition hover:bg-border"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = confirmFutureTask.id;
+                  setConfirmFutureTask(null);
+                  performToggleTask(id);
+                }}
+                className="flex-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11.5px] font-medium text-accent-fg transition hover:opacity-90"
+              >
+                Yes, complete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Free-roaming full-screen Bagira overlay (optional) */}
+      {view === 'main' && data.settings.petEnabled && (
+        <BagiraPet
+          style={data.settings.petStyle}
+          treats={data.petTreats ?? 0}
+          checkPulse={checkPulse}
+          allDonePulse={confettiKey}
+          isEmptyDay={selectedTasks.length === 0}
+          hasLeftovers={selectedDate === todayKey && leftovers.length > 0}
+        />
+      )}
+
       {view === 'settings' ? (
         <SettingsView
           settings={data.settings}
           themes={allThemes}
+          treats={data.petTreats ?? 0}
+          data={data}
           onChange={updateSettings}
+          onImportData={importData}
+          onReloadThemes={reloadCustomThemes}
           onBack={() => setView('main')}
         />
       ) : (
@@ -357,14 +538,6 @@ export default function App() {
                   Today
                 </button>
               )}
-              <button
-                type="button"
-                onClick={cycleThemeQuick}
-                title="Switch theme"
-                className="flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-surface-2"
-              >
-                <span className="h-3 w-3 rounded-full bg-accent ring-2 ring-accent/25" />
-              </button>
               <button
                 type="button"
                 onClick={() => setView('settings')}
@@ -458,9 +631,26 @@ export default function App() {
                 onSnooze={snoozeTask}
                 onCarryToToday={(id) => moveTaskToDate(id, todayKey, true)}
                 onDelete={deleteTask}
+                onReorder={reorderTask}
                 isPastDay={selectedDate < todayKey}
               />
             </div>
+
+            {/* Undo delete toast */}
+            {undoState && (
+              <div className="animate-k-fade-up mb-1.5 flex items-center justify-between rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] text-text shadow-sm">
+                <span className="truncate pr-2 text-muted">
+                  Removed &ldquo;{undoState.task.title}&rdquo;
+                </span>
+                <button
+                  type="button"
+                  onClick={undoDelete}
+                  className="shrink-0 font-semibold text-accent hover:underline"
+                >
+                  Undo
+                </button>
+              </div>
+            )}
 
             {/* Quick Add */}
             <form
@@ -480,17 +670,21 @@ export default function App() {
                   className="w-full bg-transparent text-[12px] text-text placeholder:text-muted outline-none"
                 />
               </div>
-              {parsedPreview && (parsedPreview.date !== selectedDate || parsedPreview.time) && (
-                <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-accent">
-                  <span>
-                    →{' '}
-                    {parsedPreview.date === null
-                      ? 'Someday'
-                      : formatDayHeading(parsedPreview.date, todayKey)}
-                    {parsedPreview.time ? ` at ${parsedPreview.time}` : ''}
-                  </span>
-                </div>
-              )}
+              {parsedPreview &&
+                (parsedPreview.date !== selectedDate ||
+                  parsedPreview.time ||
+                  parsedPreview.recurrence) && (
+                  <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-accent">
+                    <span>
+                      →{' '}
+                      {parsedPreview.date === null
+                        ? 'Someday'
+                        : formatDayHeading(parsedPreview.date, todayKey)}
+                      {parsedPreview.time ? ` at ${parsedPreview.time}` : ''}
+                      {parsedPreview.recurrence ? ` · ↻ ${parsedPreview.recurrence}` : ''}
+                    </span>
+                  </div>
+                )}
             </form>
           </div>
 
