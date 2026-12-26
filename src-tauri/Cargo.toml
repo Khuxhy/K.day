@@ -1,6 +1,6 @@
 [package]
 name = "k-day"
-version = "0.1.0"
+version = "0.1.1"
 description = "k.day — minimal, fun, cross-platform menu bar calendar and daily to-do utility"
 authors = ["k.day contributors"]
 edition = "2021"
