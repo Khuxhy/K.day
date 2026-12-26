@@ -6,14 +6,29 @@ A tiny, minimal, fun **menu bar / system tray calendar** and daily to-do utility
 
 ## Download
 
-Get the latest prebuilt desktop app in one click from GitHub Releases:
+Click your platform below to download **k.day v0.1.0** directly:
 
-[![Download Latest Release](https://img.shields.io/github/v/release/Khuxhy/K.day?label=Download%20k.day&style=for-the-badge)](https://github.com/Khuxhy/K.day/releases/latest)
+<p>
+  <a href="https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day_0.1.0_universal.dmg">
+    <img src="https://img.shields.io/badge/Download_for_macOS-Universal_.dmg-111111?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS" />
+  </a>
+  <a href="https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day_0.1.0_x64-setup.exe">
+    <img src="https://img.shields.io/badge/Download_for_Windows-x64_.exe-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" />
+  </a>
+  <a href="https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day_0.1.0_amd64.deb">
+    <img src="https://img.shields.io/badge/Download_for_Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux (.deb)" />
+  </a>
+  <a href="https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day_0.1.0_amd64.AppImage">
+    <img src="https://img.shields.io/badge/Download_for_Linux-.AppImage-4B5563?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux (.AppImage)" />
+  </a>
+</p>
+
+All builds & checksums: [Releases → v0.1.0](https://github.com/Khuxhy/K.day/releases/latest)
 
 - **macOS:** download the `.dmg` (universal for Apple Silicon & Intel) and drag **k.day** to Applications.  
   *First launch note (unsigned build):* if macOS warns about an unidentified developer, right-click **k.day** → **Open** (or run `xattr -cr /Applications/k.day.app`).
-- **Windows:** download the `.msi` or `.exe` installer.
-- **Linux:** download the `.AppImage` or `.deb`.
+- **Windows:** download `.exe` (above) or [`.msi`](https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day_0.1.0_x64_en-US.msi).
+- **Linux:** download `.deb`, `.AppImage`, or [`.rpm`](https://github.com/Khuxhy/K.day/releases/download/v0.1.0/k.day-0.1.0-1.x86_64.rpm).
 
 ## Meet Bagira 🐈‍⬛
 
