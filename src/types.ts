@@ -11,6 +11,8 @@ export interface Task {
   recurrence?: TaskRecurrence | null;
   completed: boolean;
   completedAt: string | null;
+  /** True once this task has contributed +1 to Bagira's treat count */
+  treatAwarded?: boolean;
   carryCount: number;
   originalDate: string | null;
   createdAt: string;

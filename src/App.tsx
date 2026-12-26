@@ -199,13 +199,18 @@ export default function App() {
 
   const toggleTask = (taskId: string) => {
     setData((prev) => {
+      let earnedNewTreat = false;
       const nextTasks = prev.tasks.map((t) => {
         if (t.id !== taskId) return t;
         const nextCompleted = !t.completed;
+        if (nextCompleted && !t.treatAwarded) {
+          earnedNewTreat = true;
+        }
         return {
           ...t,
           completed: nextCompleted,
           completedAt: nextCompleted ? new Date().toISOString() : null,
+          treatAwarded: t.treatAwarded || nextCompleted,
         };
       });
 
@@ -214,7 +219,10 @@ export default function App() {
       let finalTasks = nextTasks;
 
       if (toggled?.completed) {
-        nextTreats += 1;
+        // Count strictly once per task, while Bagira still enjoys the treat animation every time!
+        if (earnedNewTreat) {
+          nextTreats += 1;
+        }
 
         // Auto-schedule next occurrence for recurring tasks (avoid duplicates)
         if (toggled.recurrence && toggled.date) {

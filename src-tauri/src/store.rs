@@ -14,6 +14,8 @@ pub struct Task {
     pub recurrence: Option<String>,
     pub completed: bool,
     pub completed_at: Option<String>,
+    #[serde(default)]
+    pub treat_awarded: bool,
     pub carry_count: u32,
     pub original_date: Option<String>,
     pub created_at: String,
