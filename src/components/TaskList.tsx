@@ -24,8 +24,12 @@ export function TaskList({
   onReorder,
   isPastDay,
 }: TaskListProps) {
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-  const [menuUpward, setMenuUpward] = useState(false);
+  const [menuState, setMenuState] = useState<{
+    id: string;
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [poppedId, setPoppedId] = useState<string | null>(null);
@@ -167,17 +171,24 @@ export function TaskList({
               <button
                 type="button"
                 onClick={(e) => {
-                  if (menuOpenId === task.id) {
-                    setMenuOpenId(null);
+                  if (menuState?.id === task.id) {
+                    setMenuState(null);
                     return;
                   }
                   const btnRect = e.currentTarget.getBoundingClientRect();
-                  const scrollParent = e.currentTarget.closest('.k-scroll');
-                  const parentBottom = scrollParent
-                    ? scrollParent.getBoundingClientRect().bottom
+                  const cardEl = e.currentTarget.closest('.shadow-popover');
+                  const cardBottom = cardEl
+                    ? cardEl.getBoundingClientRect().bottom
                     : window.innerHeight;
-                  setMenuUpward(parentBottom - btnRect.bottom < 175);
-                  setMenuOpenId(task.id);
+                  const MENU_W = 144;
+                  const MENU_H = 178;
+                  const openUp = cardBottom - btnRect.bottom < MENU_H && btnRect.top > MENU_H;
+                  setMenuState({
+                    id: task.id,
+                    top: openUp ? btnRect.top - 6 : btnRect.bottom + 4,
+                    left: Math.max(8, btnRect.right - MENU_W),
+                    openUp,
+                  });
                 }}
                 className="rounded p-1 text-muted transition hover:bg-surface hover:text-text"
                 aria-label="Task actions"
@@ -185,66 +196,74 @@ export function TaskList({
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
 
-              {menuOpenId === task.id && (
-                <div
-                  className={`animate-k-fade-up absolute right-0 z-30 w-36 rounded-xl border border-border bg-surface p-1 text-[11px] shadow-popover ${
-                    menuUpward ? 'bottom-6' : 'top-6'
-                  }`}
-                  onMouseLeave={() => setMenuOpenId(null)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditDraft(task.title);
-                      setEditingId(task.id);
-                      setMenuOpenId(null);
+              {menuState?.id === task.id && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setMenuState(null)}
+                  />
+                  <div
+                    className="animate-k-fade-up fixed z-50 w-36 rounded-xl border border-border bg-surface p-1 text-[11px] shadow-popover"
+                    style={{
+                      left: menuState.left,
+                      top: menuState.openUp ? undefined : menuState.top,
+                      bottom: menuState.openUp ? window.innerHeight - menuState.top : undefined,
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
                   >
-                    <Pencil className="h-3 w-3 text-muted" /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSnooze(task.id, 'tomorrow');
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
-                  >
-                    <CalendarPlus className="h-3 w-3 text-muted" /> Tomorrow
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSnooze(task.id, 'next-monday');
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
-                  >
-                    <CalendarPlus className="h-3 w-3 text-muted" /> Next Mon
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSnooze(task.id, 'someday');
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
-                  >
-                    <CalendarPlus className="h-3 w-3 text-muted" /> Someday
-                  </button>
-                  <div className="my-1 h-px bg-border" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDelete(task.id);
-                      setMenuOpenId(null);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-danger hover:bg-danger/10"
-                  >
-                    <Trash2 className="h-3 w-3" /> Delete
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditDraft(task.title);
+                        setEditingId(task.id);
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <Pencil className="h-3 w-3 text-muted" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSnooze(task.id, 'tomorrow');
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-muted" /> Tomorrow
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSnooze(task.id, 'next-monday');
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-muted" /> Next Mon
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSnooze(task.id, 'someday');
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-text hover:bg-surface-2"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-muted" /> Someday
+                    </button>
+                    <div className="my-1 h-px bg-border" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDelete(task.id);
+                        setMenuState(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-danger hover:bg-danger/10"
+                    >
+                      <Trash2 className="h-3 w-3" /> Delete
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </li>
