@@ -1,7 +1,7 @@
 {
   "name": "k-day",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "k.day — a minimal, fun, cross-platform menu bar calendar and daily to-do utility.",
   "type": "module",
   "scripts": {
