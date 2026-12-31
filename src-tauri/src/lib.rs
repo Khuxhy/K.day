@@ -194,7 +194,7 @@ pub fn show_floating_pet(app: &AppHandle, message: &str, pose: &str, _duration_m
         })
         .unwrap_or((true, "events".into(), "chibi".into(), 4));
 
-    if !pet_enabled || mode == "off" {
+    if !pet_enabled || mode == "off" || active_app::is_fullscreen_active() {
         return;
     }
 
@@ -279,10 +279,10 @@ fn sync_floating_pet(
             }),
         );
         if let Some(window) = app.get_webview_window("pet") {
-            if pet_enabled && mode == "always" {
+            if pet_enabled && mode == "always" && !active_app::is_fullscreen_active() {
                 position_pet_window(&app, &window);
                 let _ = window.show();
-            } else if !pet_enabled || mode == "off" {
+            } else if !pet_enabled || mode == "off" || active_app::is_fullscreen_active() {
                 let _ = window.hide();
             }
         }
