@@ -14,7 +14,7 @@ export interface UpdateInfo {
 
 const REPO_LATEST_RELEASE_API = 'https://api.github.com/repos/Khuxhy/K.day/releases/latest';
 const RELEASES_PAGE_URL = 'https://github.com/Khuxhy/K.day/releases/latest';
-export const FALLBACK_APP_VERSION = '0.1.1';
+export const FALLBACK_APP_VERSION = '0.2.0';
 
 export function detectPlatform(): PlatformKind {
   if (isMobile()) {

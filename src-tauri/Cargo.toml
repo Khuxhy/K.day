@@ -1,6 +1,6 @@
 [package]
 name = "k-day"
-version = "0.1.1"
+version = "0.2.0"
 description = "k.day — minimal, fun, cross-platform menu bar calendar and daily to-do utility"
 authors = ["k.day contributors"]
 edition = "2021"
@@ -20,7 +20,7 @@ serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-positioner = { version = "2", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"

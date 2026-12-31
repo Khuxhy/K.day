@@ -9,16 +9,16 @@ A tiny, open-source, local-first **menu bar / system tray calendar and daily to-
 Click your platform below to download the latest **k.day** release directly:
 
 <p>
-  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.1.1_universal.dmg">
+  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.2.0_universal.dmg">
     <img src="https://img.shields.io/badge/Download_for_macOS-Universal_.dmg-111111?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS" />
   </a>
-  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.1.1_x64-setup.exe">
+  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.2.0_x64-setup.exe">
     <img src="https://img.shields.io/badge/Download_for_Windows-x64_.exe-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" />
   </a>
-  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.1.1_amd64.deb">
+  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.2.0_amd64.deb">
     <img src="https://img.shields.io/badge/Download_for_Linux-.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux (.deb)" />
   </a>
-  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.1.1_amd64.AppImage">
+  <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.2.0_amd64.AppImage">
     <img src="https://img.shields.io/badge/Download_for_Linux-.AppImage-4B5563?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux (.AppImage)" />
   </a>
   <a href="https://github.com/Khuxhy/K.day/releases/latest/download/k.day_android_arm64.apk">
@@ -30,9 +30,9 @@ All builds & checksums: [Releases → latest](https://github.com/Khuxhy/K.day/re
 
 - **macOS:** download the `.dmg` (universal for Apple Silicon & Intel) and drag **k.day** to Applications.  
   *First launch note (unsigned build):* if macOS warns about an unidentified developer, right-click **k.day** → **Open** (or run `xattr -cr /Applications/k.day.app`).
-- **Windows:** download `.exe` (above) or [`.msi`](https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.1.1_x64_en-US.msi).  
+- **Windows:** download `.exe` (above) or [`.msi`](https://github.com/Khuxhy/K.day/releases/latest/download/k.day_0.2.0_x64_en-US.msi).  
   *First launch note (unsigned build):* if SmartScreen prompts, click **More info → Run anyway**.
-- **Linux:** download `.deb`, `.AppImage`, or [`.rpm`](https://github.com/Khuxhy/K.day/releases/latest/download/k.day-0.1.1-1.x86_64.rpm).
+- **Linux:** download `.deb`, `.AppImage`, or [`.rpm`](https://github.com/Khuxhy/K.day/releases/latest/download/k.day-0.2.0-1.x86_64.rpm).
 - **Android:** download the `.apk` (ARM64) above on your phone and tap to install *(allow "Install unknown apps" if prompted)*.
 
 ## Meet Bagira 🐈‍⬛
