@@ -17,6 +17,11 @@ import {
   parseDateKey,
   parseTaskInput,
 } from './lib/dateParser';
+import {
+  extractDroppedTextLine,
+  filePathToTaskTitle,
+  isExternalDragTypes,
+} from './lib/dnd';
 import { playAllDoneSound, playCheckSound } from './lib/sound';
 import {
   hideWindow,
@@ -38,19 +43,8 @@ function makeId(): string {
     : `t-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function filePathToTaskTitle(path: string): string {
-  const parts = path.split(/[/\\]/).filter(Boolean);
-  return parts[parts.length - 1] ?? path.trim();
-}
-
 function isExternalDrag(e: React.DragEvent): boolean {
-  const types = Array.from(e.dataTransfer?.types ?? []);
-  if (types.includes('application/x-kday-task')) return false;
-  return (
-    types.includes('Files') ||
-    types.includes('text/uri-list') ||
-    types.includes('text/plain')
-  );
+  return isExternalDragTypes(Array.from(e.dataTransfer?.types ?? []));
 }
 
 export default function App() {
@@ -630,12 +624,9 @@ export default function App() {
 
     const rawText =
       e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
-    const firstLine = rawText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .find((l) => l && !l.startsWith('#'));
+    const firstLine = extractDroppedTextLine(rawText, 200);
     if (firstLine) {
-      addTask(firstLine.slice(0, 200));
+      addTask(firstLine);
       setView('main');
     }
   };

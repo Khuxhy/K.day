@@ -68,7 +68,7 @@ interface GithubReleaseResponse {
   assets?: GithubAsset[];
 }
 
-function pickAssetForPlatform(
+export function pickAssetForPlatform(
   assets: GithubAsset[],
   platform: PlatformKind,
 ): { url: string; name: string } | null {

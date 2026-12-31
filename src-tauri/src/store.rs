@@ -129,34 +129,6 @@ pub fn write_data(app: &AppHandle, data: &AppData) -> Result<(), String> {
     Ok(())
 }
 
-pub fn open_url(url: &str) -> Result<(), String> {
-    if !url.starts_with("https://") && !url.starts_with("http://") {
-        return Err("Only http/https URLs are supported".into());
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(url)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", url])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "linux")]
-    {
-        std::process::Command::new("xdg-open")
-            .arg(url)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
 pub fn read_custom_themes(app: &AppHandle) -> Vec<serde_json::Value> {
     let Ok(dir) = themes_dir(app) else {
         return vec![];
@@ -231,4 +203,66 @@ pub fn open_url(url: &str) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_url_rejects_non_http_schemes() {
+        assert!(open_url("javascript:alert(1)").is_err());
+        assert!(open_url("file:///etc/passwd").is_err());
+        assert!(open_url("ftp://example.com/file").is_err());
+        assert!(open_url("data:text/html,hi").is_err());
+        assert!(open_url("").is_err());
+    }
+
+    #[test]
+    fn settings_default_enables_pet_and_auto_updates() {
+        let s = Settings::default();
+        assert!(s.auto_check_updates);
+        assert!(s.pet_enabled);
+        assert_eq!(s.pet_style, "chibi");
+    }
+
+    #[test]
+    fn app_data_deserializes_legacy_json_without_new_fields() {
+        let legacy = r#"{
+            "tasks": [{
+                "id": "1",
+                "title": "Old task",
+                "date": "2026-12-31",
+                "time": null,
+                "completed": false,
+                "completedAt": null,
+                "carryCount": 0,
+                "originalDate": "2026-12-31",
+                "createdAt": "2026-12-31T00:00:00Z"
+            }],
+            "dayMeta": {},
+            "settings": {
+                "themeId": "midnight-ink",
+                "autoSystemTheme": false,
+                "morningDigestEnabled": true,
+                "morningDigestTime": "09:00",
+                "eveningSweepEnabled": true,
+                "eveningSweepTime": "20:00",
+                "soundEnabled": true,
+                "weekStartsOn": 1,
+                "launchAtLogin": false,
+                "globalShortcut": "CommandOrControl+Shift+T",
+                "showTrayProgress": true
+            }
+        }"#;
+
+        let parsed: AppData = serde_json::from_str(legacy).expect("legacy JSON should parse");
+        assert_eq!(parsed.tasks.len(), 1);
+        assert_eq!(parsed.pet_treats, 0);
+        assert!(!parsed.tasks[0].treat_awarded);
+        assert!(parsed.tasks[0].recurrence.is_none());
+        assert!(parsed.settings.pet_enabled);
+        assert_eq!(parsed.settings.pet_style, "chibi");
+        assert!(parsed.settings.auto_check_updates);
+    }
 }
