@@ -386,6 +386,13 @@ export function BagiraPet({
             </span>
           )}
 
+          {/* Watching indicator while user is typing (visible in ALL styles!) */}
+          {!bubble && activeAction === 'watch' && (
+            <span className="bagira-float-mini pointer-events-none absolute -top-1 right-0 text-[11px] font-bold leading-none text-carry">
+              !
+            </span>
+          )}
+
           {/* Peaceful floating zZ when curled up asleep */}
           {!bubble && activeAction === 'sleep' && (
             <span className="bagira-zzz pointer-events-none absolute -top-1 right-0 text-[10px] font-semibold text-muted">
@@ -406,9 +413,11 @@ export function BagiraPet({
               alt={`Bagira (${style} ${activePose})`}
               draggable={false}
               className={`h-12 w-12 object-contain object-bottom ${
-                activeAction === 'sit' || activeAction === 'loaf' || activeAction === 'sleep'
-                  ? 'bagira-breathe'
-                  : ''
+                activeAction === 'watch'
+                  ? 'bagira-bounce'
+                  : activeAction === 'sit' || activeAction === 'loaf' || activeAction === 'sleep'
+                    ? 'bagira-breathe'
+                    : ''
               }`}
               style={{
                 imageRendering: style === 'pixel' ? 'pixelated' : 'auto',

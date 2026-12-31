@@ -148,6 +148,24 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
+  // Watch pose reacts whenever the user types in ANY input inside k.day (quick-add, edit, Someday)
+  useEffect(() => {
+    const onInput = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) {
+        return;
+      }
+      if (target.type === 'checkbox' || target.type === 'range' || target.type === 'time') {
+        return;
+      }
+      setIsTyping(true);
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = window.setTimeout(() => setIsTyping(false), 1600);
+    };
+    document.addEventListener('input', onInput, true);
+    return () => document.removeEventListener('input', onInput, true);
+  }, []);
+
   // Clean up undo/typing timers on unmount
   useEffect(() => {
     return () => {
