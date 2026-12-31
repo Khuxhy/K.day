@@ -1,14 +1,22 @@
-//! Pure-Rust BGRA pixel-buffer mascot renderer for Bagira (inspired by Muelle's `apps/dock/src/mascot/art.rs`).
+//! Pure-Rust **64 × 64 = 4,096-cell BGRA pixel-buffer** animated mascot renderer for Bagira.
 //!
-//! Grid dimensions: 36 × 28 = **1,008 grid cells** (exceeding 700+ cells) with zero PNG assets.
-//! Warm charcoal-espresso palette, fluffy Persian silhouettes, true side views (loaf, sleep,
-//! coding, entertainment, lowbat, jump, stretch), and real 2-frame procedural animation.
+//! Architecture (matching Muelle's `BgraBuffer` model, zero new image files, zero extra crates):
+//! 1. Embeds the crisp hand-crafted `public/bagira/pixel/*.png` sprites via `include_bytes!`.
+//! 2. Decodes them once via Tauri's already-enabled `image-png` decoder into exact `64 × 64`
+//!    (4,096-cell) `BgraBuffer`s using exact point sampling (zero blur).
+//! 3. Mutates real BGRA pixels frame-by-frame (`frame: 0..4`) in pure Rust for smooth,
+//!    authentic pixel-art animations across all 15 poses (laptop glow, pulsing mic LED + waves,
+//!    popcorn hop, golden bolt crackle, blinking low-battery bar, glasses glint sweep, rising
+//!    `zZ`, water bubbles, fish treat, celebration stars & heart).
 
 use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use tauri::image::Image;
 
-pub const GRID_W: usize = 36;
-pub const GRID_H: usize = 28;
-pub const GRID_CELLS: usize = GRID_W * GRID_H; // 1,008 cells (> 700)
+pub const GRID_W: usize = 64;
+pub const GRID_H: usize = 64;
+pub const GRID_CELLS: usize = GRID_W * GRID_H; // 4,096 cells
 
 /// Raw BGRA pixel buffer matching Muelle's `IconImage { width, height, bgra }`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,15 +36,97 @@ impl BgraBuffer {
     }
 
     #[inline]
-    pub fn set_pixel(&mut self, x: u32, y: u32, r: u8, g: u8, b: u8, a: u8) {
-        if x >= self.width || y >= self.height {
+    pub fn get_pixel(&self, x: usize, y: usize) -> Option<[u8; 4]> {
+        if x >= self.width as usize || y >= self.height as usize {
+            return None;
+        }
+        let idx = (y * self.width as usize + x) * 4;
+        // Return [R, G, B, A]
+        Some([
+            self.bgra[idx + 2],
+            self.bgra[idx + 1],
+            self.bgra[idx],
+            self.bgra[idx + 3],
+        ])
+    }
+
+    #[inline]
+    pub fn set_pixel(&mut self, x: usize, y: usize, r: u8, g: u8, b: u8, a: u8) {
+        if x >= self.width as usize || y >= self.height as usize {
             return;
         }
-        let idx = ((y * self.width + x) * 4) as usize;
+        let idx = (y * self.width as usize + x) * 4;
         self.bgra[idx] = b;
         self.bgra[idx + 1] = g;
         self.bgra[idx + 2] = r;
         self.bgra[idx + 3] = a;
+    }
+
+    #[inline]
+    pub fn set_if_empty(&mut self, x: isize, y: isize, r: u8, g: u8, b: u8, a: u8) {
+        if x < 0 || y < 0 || x >= self.width as isize || y >= self.height as isize {
+            return;
+        }
+        if let Some([_, _, _, cur_a]) = self.get_pixel(x as usize, y as usize) {
+            if cur_a < 10 {
+                self.set_pixel(x as usize, y as usize, r, g, b, a);
+            }
+        }
+    }
+
+    /// Shift the entire buffer by `(dx, dy)` pixels into a new buffer of the same size.
+    pub fn shifted(&self, dx: isize, dy: isize) -> Self {
+        let mut out = Self::new(self.width, self.height);
+        for y in 0..self.height as isize {
+            for x in 0..self.width as isize {
+                let sx = x - dx;
+                let sy = y - dy;
+                if sx >= 0 && sy >= 0 && sx < self.width as isize && sy < self.height as isize {
+                    if let Some([r, g, b, a]) = self.get_pixel(sx as usize, sy as usize) {
+                        if a > 0 {
+                            out.set_pixel(x as usize, y as usize, r, g, b, a);
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Integer nearest-neighbor scale up for razor-sharp pixel art.
+    pub fn scaled(&self, scale: u32) -> Self {
+        let s = scale.max(1);
+        if s == 1 {
+            return self.clone();
+        }
+        let nw = self.width * s;
+        let nh = self.height * s;
+        let mut out = Self::new(nw, nh);
+        for y in 0..self.height as usize {
+            for x in 0..self.width as usize {
+                let src_idx = (y * self.width as usize + x) * 4;
+                let b = self.bgra[src_idx];
+                let g = self.bgra[src_idx + 1];
+                let r = self.bgra[src_idx + 2];
+                let a = self.bgra[src_idx + 3];
+                if a == 0 {
+                    continue;
+                }
+                let bx = (x as u32 * s) as usize;
+                let by = (y as u32 * s) as usize;
+                for dy in 0..s as usize {
+                    let row_off = (by + dy) * nw as usize;
+                    for dx in 0..s as usize {
+                        let di = (row_off + bx + dx) * 4;
+                        out.bgra[di] = b;
+                        out.bgra[di + 1] = g;
+                        out.bgra[di + 2] = r;
+                        out.bgra[di + 3] = a;
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Converts internal BGRA bytes to RGBA bytes for cross-platform WebView canvas display.
@@ -50,29 +140,6 @@ impl BgraBuffer {
         }
         out
     }
-
-    /// Paints an integer `scale × scale` crisp pixel-art buffer from a `GRID_W × GRID_H` cell grid.
-    pub fn from_grid(grid: &[[u8; GRID_W]; GRID_H], scale: u32) -> Self {
-        let cell = scale.max(1);
-        let width = (GRID_W as u32) * cell;
-        let height = (GRID_H as u32) * cell;
-        let mut buf = Self::new(width, height);
-        for (gy, row) in grid.iter().enumerate() {
-            for (gx, &ch) in row.iter().enumerate() {
-                let Some([r, g, b]) = palette_rgb(ch) else {
-                    continue;
-                };
-                let bx = (gx as u32) * cell;
-                let by = (gy as u32) * cell;
-                for dy in 0..cell {
-                    for dx in 0..cell {
-                        buf.set_pixel(bx + dx, by + dy, r, g, b, 255);
-                    }
-                }
-            }
-        }
-        buf
-    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -84,46 +151,7 @@ pub struct RenderedPetFrame {
     pub rgba: Vec<u8>,
 }
 
-/// Warm charcoal-espresso palette closely matched to the original `public/bagira/pixel/*.png` sprites!
-#[inline]
-fn palette_rgb(cell: u8) -> Option<[u8; 3]> {
-    Some(match cell {
-        // Warm espresso-charcoal Persian fur ramp (matches original PNGs!)
-        b'k' => [34, 24, 22],    // Warm espresso outline
-        b'd' => [44, 41, 40],    // Deep warm shadow fur
-        b'b' => [56, 54, 52],    // Primary charcoal Persian fur
-        b'm' => [72, 68, 65],    // Soft mid fluff highlight
-        b'c' => [84, 78, 73],    // Cozy chest/cheek tuft
-        b'h' => [122, 98, 86],   // Subtle warm sunlit fur rim
-        b'n' => [138, 96, 80],   // Warm dusty-amber inner ear & nose (exact match to orig!)
-        b'p' => [198, 130, 128], // Soft muted blush / heart
-        b'M' => [186, 88, 90],   // Subtle happy open mouth
-
-        // Warm amber Persian eyes (matched to original PNGs!)
-        b'e' => [186, 128, 84],  // Warm honey-amber iris
-        b'E' => [234, 174, 102], // Brighter amber iris gleam
-        b'w' => [255, 248, 232], // Tiny warm white eye sparkle
-        b'q' => [26, 22, 20],    // Crisp dark pupil / mouth
-
-        // Crisp prop palette
-        b'z' => [226, 232, 240], // Light silver / laptop / zZ
-        b's' => [134, 146, 164], // Slate bezel / battery rim
-        b'S' => [96, 108, 124],  // Deep slate laptop base
-        b'u' => [68, 176, 238],  // Sky blue (headset, water, screen)
-        b'U' => [36, 124, 184],  // Deep blue (headset cup, water shade)
-        b'a' => [186, 228, 248], // Soft cyan (glasses lens, bubbles)
-        b'g' => [82, 214, 132],  // Live green (mic LED, code cursor)
-        b'r' => [226, 72, 72],   // Popcorn stripe / low battery
-        b'y' => [246, 200, 62],  // Golden lightning / star / popcorn
-        b'Y' => [255, 240, 164], // Pale butter glow
-        b'o' => [238, 146, 68],  // Orange fish treat
-        b'O' => [206, 104, 38],  // Fish shade
-        b't' => [192, 138, 244], // Soft purple sparkle
-        _ => return None,
-    })
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Pose {
     Sit,
     Loaf,
@@ -162,542 +190,450 @@ impl Pose {
             _ => Self::Sit,
         }
     }
-}
 
-#[inline]
-fn empty_grid() -> [[u8; GRID_W]; GRID_H] {
-    [[b'.'; GRID_W]; GRID_H]
-}
-
-fn fill_ellipse(
-    grid: &mut [[u8; GRID_W]; GRID_H],
-    cx: f32,
-    cy: f32,
-    rx: f32,
-    ry: f32,
-    ch: u8,
-) {
-    for y in 0..GRID_H {
-        for x in 0..GRID_W {
-            let dx = (x as f32 - cx) / rx;
-            let dy = (y as f32 - cy) / ry;
-            if dx * dx + dy * dy <= 1.0 {
-                grid[y][x] = ch;
+    fn base_png_bytes(self) -> &'static [u8] {
+        match self {
+            Self::Sit | Self::Watch | Self::Drink | Self::Snack => {
+                include_bytes!("../../public/bagira/pixel/sit.png")
             }
+            Self::Loaf => include_bytes!("../../public/bagira/pixel/loaf.png"),
+            Self::Sleep => include_bytes!("../../public/bagira/pixel/sleep.png"),
+            Self::Coding => include_bytes!("../../public/bagira/pixel/coding.png"),
+            Self::Meeting => include_bytes!("../../public/bagira/pixel/meeting.png"),
+            Self::Entertainment => include_bytes!("../../public/bagira/pixel/entertainment.png"),
+            Self::Charge => include_bytes!("../../public/bagira/pixel/charge.png"),
+            Self::LowBat => include_bytes!("../../public/bagira/pixel/lowbat.png"),
+            Self::Glasses => include_bytes!("../../public/bagira/pixel/glasses.png"),
+            Self::Celebrate | Self::Jump => include_bytes!("../../public/bagira/pixel/jump.png"),
+            Self::Stretch => include_bytes!("../../public/bagira/pixel/stretch.png"),
         }
     }
 }
 
-fn fill_rect(
-    grid: &mut [[u8; GRID_W]; GRID_H],
-    x: isize,
-    y: isize,
-    w: isize,
-    h: isize,
-    ch: u8,
-) {
-    for yy in y..(y + h) {
-        for xx in x..(x + w) {
-            if xx >= 0 && yy >= 0 && (xx as usize) < GRID_W && (yy as usize) < GRID_H {
-                grid[yy as usize][xx as usize] = ch;
-            }
-        }
-    }
+fn base_cache() -> &'static Mutex<HashMap<&'static str, BgraBuffer>> {
+    static CACHE: OnceLock<Mutex<HashMap<&'static str, BgraBuffer>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn plot(grid: &mut [[u8; GRID_W]; GRID_H], x: isize, y: isize, ch: u8) {
-    if x >= 0 && y >= 0 && (x as usize) < GRID_W && (y as usize) < GRID_H {
-        grid[y as usize][x as usize] = ch;
-    }
-}
-
-fn stamp(grid: &mut [[u8; GRID_W]; GRID_H], ox: isize, oy: isize, rows: &[&str]) {
-    for (dy, row) in rows.iter().enumerate() {
-        for (dx, b) in row.bytes().enumerate() {
-            if b != b'.' && b != b' ' {
-                plot(grid, ox + dx as isize, oy + dy as isize, b);
-            }
-        }
-    }
-}
-
-/// Draws a crisp 1-pixel warm espresso outline (`k`) around all opaque silhouette cells.
-fn apply_outline(grid: &mut [[u8; GRID_W]; GRID_H]) {
-    let snap = *grid;
-    for y in 0..GRID_H {
-        for x in 0..GRID_W {
-            if snap[y][x] != b'.' {
-                continue;
-            }
-            let touches = (y > 0 && snap[y - 1][x] != b'.')
-                || (y + 1 < GRID_H && snap[y + 1][x] != b'.')
-                || (x > 0 && snap[y][x - 1] != b'.')
-                || (x + 1 < GRID_W && snap[y][x + 1] != b'.');
-            if touches {
-                grid[y][x] = b'k';
-            }
-        }
-    }
-}
-
-/// Front/3-quarter sitting Persian silhouette matching `public/bagira/pixel/sit.png`.
-fn draw_front_cat(
-    grid: &mut [[u8; GRID_W]; GRID_H],
-    cx: isize,
-    base_y: isize,
-    tail_flick: bool,
-    step_paw: bool,
-) {
-    // Plush curled tail tucked on the right hip
-    let td = if tail_flick { -1 } else { 0 };
-    fill_ellipse(grid, (cx + 8) as f32, (base_y - 3) as f32, 3.6, 2.5, b'd');
-    fill_ellipse(grid, (cx + 10) as f32, (base_y - 6 + td) as f32, 2.4, 3.8, b'b');
-    plot(grid, cx + 10, base_y - 9 + td, b'h');
-
-    // Plump sitting pear-shaped Persian body
-    fill_ellipse(grid, cx as f32, (base_y - 6) as f32, 8.6, 6.4, b'd');
-    fill_ellipse(grid, cx as f32, (base_y - 6) as f32, 7.6, 5.4, b'b');
-    fill_ellipse(grid, cx as f32, (base_y - 4) as f32, 4.6, 3.2, b'm');
-    // Subtle belly shadow crease
-    fill_rect(grid, cx - 1, base_y - 10, 2, 1, b'd');
-
-    // Big fluffy round Persian head
-    fill_ellipse(grid, cx as f32, (base_y - 14) as f32, 8.8, 6.2, b'b');
-    fill_rect(grid, cx - 9, base_y - 14, 2, 3, b'b');
-    fill_rect(grid, cx + 8, base_y - 14, 2, 3, b'b');
-    // Soft cheek fluff & subtle warm crown rim (no harsh stripe!)
-    fill_ellipse(grid, cx as f32, (base_y - 12) as f32, 6.2, 3.6, b'm');
-    plot(grid, cx - 2, base_y - 20, b'h');
-    plot(grid, cx + 2, base_y - 20, b'h');
-
-    // Cute rounded Persian ears with warm dusty-amber insides
-    stamp(grid, cx - 7, base_y - 22, &[".b..", "bnb.", "bnnm", "bnnb"]);
-    stamp(grid, cx + 4, base_y - 22, &["..b.", ".bnb", "mnnb", "bnnb"]);
-
-    // Little front paws
-    let lp_y = if step_paw { base_y - 3 } else { base_y - 1 };
-    fill_rect(grid, cx - 5, lp_y - 1, 3, 2, b'b');
-    fill_rect(grid, cx + 3, base_y - 2, 3, 2, b'b');
-    plot(grid, cx - 4, lp_y, b'd');
-    plot(grid, cx + 4, base_y - 1, b'd');
-
-    apply_outline(grid);
-}
-
-/// Cozy plump loaf silhouette matching `public/bagira/pixel/loaf.png` & `sleep.png`.
-fn draw_loaf_cat(
-    grid: &mut [[u8; GRID_W]; GRID_H],
-    cx: isize,
-    base_y: isize,
-    sleep_curl: bool,
-    tail_flick: bool,
-) {
-    // Soft tail tucked behind left/bottom
-    let td = if tail_flick { 1 } else { 0 };
-    fill_ellipse(grid, (cx - 9) as f32, (base_y - 3 + td) as f32, 3.5, 2.5, b'd');
-    plot(grid, cx - 10, base_y - 5 + td, b'h');
-
-    // Plump tall rounded body (matches original loaf.png height-to-width ratio!)
-    let body_ry = if sleep_curl { 5.4 } else { 6.2 };
-    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_ry, 9.2, body_ry, b'd');
-    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_ry, 8.2, body_ry - 0.8, b'b');
-    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_ry + 1.0, 6.0, body_ry * 0.55, b'm');
-    // Subtle warm sunlit back dots (just like original PNGs!)
-    plot(grid, cx - 5, base_y - (body_ry as isize * 2) + 1, b'h');
-    plot(grid, cx - 2, base_y - (body_ry as isize * 2), b'h');
-
-    // Plump tucked Persian head slightly right of center
-    let hx = cx + 4;
-    let hy = if sleep_curl { base_y - 7 } else { base_y - 10 };
-    fill_ellipse(grid, hx as f32, hy as f32, 6.8, 5.4, b'b');
-    fill_ellipse(grid, hx as f32, (hy + 1) as f32, 4.8, 3.4, b'm');
-    // Ears
-    stamp(grid, hx - 6, hy - 7, &[".b..", "bnb.", "bnnb"]);
-    stamp(grid, hx + 2, hy - 7, &["..b.", ".bnb", "bnnb"]);
-
-    // Tucked paws at base
-    fill_rect(grid, cx + 1, base_y - 2, 3, 2, b'd');
-    fill_rect(grid, cx + 6, base_y - 2, 3, 2, b'd');
-
-    apply_outline(grid);
-}
-
-/// Real mid-air leaping silhouette matching `public/bagira/pixel/jump.png`.
-fn draw_jump_cat(grid: &mut [[u8; GRID_W]; GRID_H], cx: isize, base_y: isize, frame_up: bool) {
-    let by = if frame_up { base_y - 2 } else { base_y };
-    // Streaming fluffy tail out behind left
-    fill_ellipse(grid, (cx - 10) as f32, (by - 9) as f32, 3.8, 2.2, b'b');
-    plot(grid, cx - 12, by - 10, b'h');
-    // Back legs pushed backward
-    fill_rect(grid, cx - 8, by - 3, 3, 3, b'd');
-    fill_rect(grid, cx - 5, by - 2, 2, 3, b'b');
-    // Torso angled slightly upward
-    fill_ellipse(grid, cx as f32, (by - 7) as f32, 7.6, 4.8, b'b');
-    fill_ellipse(grid, cx as f32, (by - 6) as f32, 5.5, 3.2, b'm');
-    plot(grid, cx - 3, by - 11, b'h');
-    // Front paws reaching forward-right
-    fill_rect(grid, cx + 5, by - 4, 3, 2, b'b');
-    fill_rect(grid, cx + 8, by - 6, 3, 2, b'b');
-    // Head tucked forward-right
-    let hx = cx + 6;
-    let hy = by - 11;
-    fill_ellipse(grid, hx as f32, hy as f32, 5.8, 4.8, b'b');
-    fill_ellipse(grid, hx as f32, (hy + 1) as f32, 4.0, 3.0, b'm');
-    stamp(grid, hx - 5, hy - 6, &[".b..", "bnb.", "bnnb"]);
-    stamp(grid, hx + 1, hy - 6, &["..b.", ".bnb", "bnnb"]);
-    apply_outline(grid);
-}
-
-/// Real play-bow stretch silhouette matching `public/bagira/pixel/stretch.png`.
-fn draw_stretch_cat(grid: &mut [[u8; GRID_W]; GRID_H], cx: isize, base_y: isize, tail_flick: bool) {
-    let tx = if tail_flick { 1 } else { 0 };
-    // Tall upright curved tail on the left
-    fill_ellipse(grid, (cx - 10 + tx) as f32, (base_y - 12) as f32, 2.3, 4.8, b'b');
-    fill_ellipse(grid, (cx - 9) as f32, (base_y - 7) as f32, 2.4, 3.0, b'd');
-    plot(grid, cx - 10 + tx, base_y - 16, b'h');
-    // Raised rump on left sloping down to low chest
-    fill_ellipse(grid, (cx - 5) as f32, (base_y - 7) as f32, 5.2, 5.2, b'b');
-    fill_ellipse(grid, cx as f32, (base_y - 5) as f32, 5.4, 3.8, b'b');
-    fill_ellipse(grid, (cx - 4) as f32, (base_y - 6) as f32, 3.4, 3.0, b'm');
-    // Hind legs planted firmly
-    fill_rect(grid, cx - 8, base_y - 3, 3, 3, b'd');
-    // Outstretched front paws forward on the ground
-    fill_rect(grid, cx + 4, base_y - 2, 8, 2, b'b');
-    // Low playful head resting near paws
-    let hx = cx + 6;
-    let hy = base_y - 7;
-    fill_ellipse(grid, hx as f32, hy as f32, 5.8, 4.6, b'b');
-    fill_ellipse(grid, hx as f32, (hy + 1) as f32, 4.0, 2.8, b'm');
-    stamp(grid, hx - 5, hy - 6, &[".b..", "bnb.", "bnnb"]);
-    stamp(grid, hx + 1, hy - 6, &["..b.", ".bnb", "bnnb"]);
-    apply_outline(grid);
-}
-
-#[derive(Clone, Copy)]
-enum Face {
-    Neutral,
-    Blink,
-    Watch,
-    Happy,
-    Love,
-    Sleep,
-    Drowsy,
-}
-
-fn draw_face(grid: &mut [[u8; GRID_W]; GRID_H], lx: isize, rx: isize, ey: isize, face: Face) {
-    let mid = (lx + rx) / 2;
-    match face {
-        Face::Neutral => {
-            for ex in [lx, rx] {
-                fill_rect(grid, ex - 1, ey - 1, 3, 3, b'e');
-                fill_rect(grid, ex, ey, 2, 2, b'q');
-                plot(grid, ex - 1, ey - 1, b'E');
-                plot(grid, ex, ey - 1, b'w');
-            }
-            plot(grid, mid, ey + 2, b'n');
-            plot(grid, mid - 1, ey + 3, b'q');
-            plot(grid, mid + 1, ey + 3, b'q');
-        }
-        Face::Blink => {
-            fill_rect(grid, lx - 1, ey, 3, 1, b'e');
-            fill_rect(grid, rx - 1, ey, 3, 1, b'e');
-            plot(grid, mid, ey + 2, b'n');
-        }
-        Face::Watch => {
-            for ex in [lx, rx] {
-                fill_rect(grid, ex - 1, ey - 2, 3, 4, b'e');
-                fill_rect(grid, ex, ey - 1, 2, 2, b'q');
-                plot(grid, ex, ey - 2, b'w');
-            }
-            plot(grid, mid, ey + 2, b'n');
-            plot(grid, mid, ey + 3, b'M');
-        }
-        Face::Happy => {
-            for ex in [lx, rx] {
-                plot(grid, ex - 1, ey, b'E');
-                plot(grid, ex, ey - 1, b'e');
-                plot(grid, ex + 1, ey, b'E');
-            }
-            plot(grid, mid, ey + 2, b'n');
-            fill_rect(grid, mid - 1, ey + 3, 2, 1, b'M');
-        }
-        Face::Love => {
-            stamp(grid, lx - 1, ey - 1, &["E..", ".e.", "E.."]);
-            stamp(grid, rx - 1, ey - 1, &["..E", ".e.", "..E"]);
-            plot(grid, mid, ey + 2, b'n');
-            fill_rect(grid, mid - 1, ey + 3, 2, 1, b'M');
-        }
-        Face::Sleep => {
-            fill_rect(grid, lx - 1, ey, 3, 1, b'n');
-            fill_rect(grid, rx - 1, ey, 3, 1, b'n');
-            plot(grid, mid, ey + 2, b'n');
-        }
-        Face::Drowsy => {
-            fill_rect(grid, lx - 1, ey, 3, 1, b'e');
-            fill_rect(grid, rx - 1, ey, 3, 1, b'e');
-            fill_rect(grid, lx - 1, ey - 1, 3, 1, b'd');
-            fill_rect(grid, rx - 1, ey - 1, 3, 1, b'd');
-            plot(grid, mid, ey + 2, b'n');
-        }
-    }
-}
-
-/// Renders one frame of Bagira into a pure-Rust `BgraBuffer` (`36 × 28 = 1,008` grid cells).
-pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
-    let f = frame % 2 == 1;
-    let mut g = empty_grid();
-
+fn cache_key(pose: Pose) -> &'static str {
     match pose {
-        Pose::Sit => {
-            draw_front_cat(&mut g, 16, 26, f, false);
-            draw_face(&mut g, 12, 20, 12, if f { Face::Blink } else { Face::Neutral });
+        Pose::Sit | Pose::Watch | Pose::Drink | Pose::Snack => "sit",
+        Pose::Loaf => "loaf",
+        Pose::Sleep => "sleep",
+        Pose::Coding => "coding",
+        Pose::Meeting => "meeting",
+        Pose::Entertainment => "entertainment",
+        Pose::Charge => "charge",
+        Pose::LowBat => "lowbat",
+        Pose::Glasses => "glasses",
+        Pose::Celebrate | Pose::Jump => "jump",
+        Pose::Stretch => "stretch",
+    }
+}
+
+/// Decodes an embedded PNG once and point-samples it cleanly to exact `64 × 64` (4,096 cells).
+fn decode_base_64(pose: Pose) -> BgraBuffer {
+    let key = cache_key(pose);
+    if let Ok(guard) = base_cache().lock() {
+        if let Some(cached) = guard.get(key) {
+            return cached.clone();
         }
-        Pose::Loaf => {
-            draw_loaf_cat(&mut g, 16, 26, false, f);
-            draw_face(&mut g, 18, 22, 16, if f { Face::Blink } else { Face::Neutral });
-        }
-        Pose::Sleep => {
-            draw_loaf_cat(&mut g, 16, 26, true, f);
-            draw_face(&mut g, 18, 22, 19, Face::Sleep);
-            if f {
-                stamp(&mut g, 27, 4, &["zzzz", "..z.", ".z..", "zzzz"]);
-            } else {
-                stamp(&mut g, 25, 8, &["zzz", ".z.", "zzz"]);
+    }
+
+    let mut buf = BgraBuffer::new(GRID_W as u32, GRID_H as u32);
+    if let Ok(img) = Image::from_bytes(pose.base_png_bytes()) {
+        let sw = img.width() as usize;
+        let sh = img.height() as usize;
+        let rgba = img.rgba();
+        if sw > 0 && sh > 0 {
+            for gy in 0..GRID_H {
+                let sy = (gy * sh + sh / 2) / GRID_H;
+                let sy = sy.min(sh - 1);
+                for gx in 0..GRID_W {
+                    let sx = (gx * sw + sw / 2) / GRID_W;
+                    let sx = sx.min(sw - 1);
+                    let idx = (sy * sw + sx) * 4;
+                    let a = rgba[idx + 3];
+                    if a >= 120 {
+                        buf.set_pixel(gx, gy, rgba[idx], rgba[idx + 1], rgba[idx + 2], 255);
+                    }
+                }
             }
+        }
+    }
+
+    if let Ok(mut guard) = base_cache().lock() {
+        guard.insert(key, buf.clone());
+    }
+    buf
+}
+
+fn stamp_rgba(buf: &mut BgraBuffer, ox: isize, oy: isize, rows: &[&str], force: bool) {
+    for (dy, row) in rows.iter().enumerate() {
+        for (dx, ch) in row.bytes().enumerate() {
+            let color = match ch {
+                b'k' => [30, 22, 20],
+                b'w' => [255, 252, 244],
+                b'z' => [206, 218, 236],
+                b'Z' => [156, 174, 204],
+                b'u' => [72, 190, 250],
+                b'U' => [26, 130, 200],
+                b'a' => [186, 234, 255],
+                b'g' => [96, 240, 152],
+                b'y' => [255, 214, 72],
+                b'Y' => [255, 246, 180],
+                b'o' => [252, 148, 58],
+                b'O' => [226, 98, 26],
+                b'p' => [246, 128, 156],
+                b't' => [208, 156, 255],
+                _ => continue,
+            };
+            let px = ox + dx as isize;
+            let py = oy + dy as isize;
+            if force {
+                if px >= 0 && py >= 0 {
+                    buf.set_pixel(px as usize, py as usize, color[0], color[1], color[2], 255);
+                }
+            } else {
+                buf.set_if_empty(px, py, color[0], color[1], color[2], 255);
+            }
+        }
+    }
+}
+
+fn draw_sparkle(buf: &mut BgraBuffer, cx: isize, cy: isize, ch: char, big: bool) {
+    if big {
+        let rows = if ch == 'y' {
+            [".y.", "ywy", ".y."]
+        } else if ch == 'g' {
+            [".g.", "gwg", ".g."]
+        } else if ch == 't' {
+            [".t.", "twt", ".t."]
+        } else {
+            [".a.", "awa", ".a."]
+        };
+        stamp_rgba(buf, cx - 1, cy - 1, &rows, false);
+    } else {
+        let [r, g, b] = match ch {
+            'y' => [255, 224, 96],
+            'g' => [110, 245, 165],
+            't' => [210, 165, 255],
+            _ => [186, 234, 255],
+        };
+        buf.set_if_empty(cx, cy, r, g, b, 255);
+    }
+}
+
+/// Renders one `64 × 64` (4,096-cell) animated frame into a pure-Rust `BgraBuffer`,
+/// scaled up cleanly by `scale` (`1..=4`). `frame` wraps cleanly mod 4.
+pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
+    let f = frame % 4;
+    let base = decode_base_64(pose);
+
+    let mut buf = match pose {
+        Pose::Sit => {
+            let b = base.shifted(0, if f == 2 { -1 } else { 0 });
+            b
+        }
+        Pose::Loaf => base.shifted(0, if f == 2 { -1 } else { 0 }),
+        Pose::Sleep => {
+            let mut b = base.shifted(0, if f >= 2 { 1 } else { 0 });
+            match f {
+                0 => stamp_rgba(&mut b, 46, 22, &["zzz", ".z.", "zzz"], false),
+                1 => stamp_rgba(&mut b, 48, 17, &["zzz", ".z.", "zzz"], false),
+                2 => stamp_rgba(&mut b, 49, 12, &["zzzz", "..z.", ".z..", "zzzz"], false),
+                _ => stamp_rgba(&mut b, 51, 7, &["ZZZZ", "..Z.", ".Z..", "ZZZZ"], false),
+            }
+            b
         }
         Pose::Watch => {
-            draw_front_cat(&mut g, 16, 26, f, true);
-            draw_face(&mut g, 12, 20, 12, Face::Watch);
+            let mut b = base.shifted(0, if f % 2 == 1 { -1 } else { 0 });
+            if f == 1 || f == 2 {
+                stamp_rgba(&mut b, 49, 10, &["yy", "yy", "..", "yy"], false);
+            } else {
+                draw_sparkle(&mut b, 50, 12, 'y', false);
+            }
+            b
         }
         Pose::Coding => {
-            // Cozy 3/4 side view with glowing laptop tucked RIGHT under Bagira's front paws!
-            draw_loaf_cat(&mut g, 13, 26, false, f);
-            draw_face(&mut g, 15, 19, 16, Face::Neutral);
-            stamp(
-                &mut g,
-                19,
-                18,
-                if f {
-                    &[
-                        ".......kkkkkk",
-                        "......kzgugsk",
-                        "......kzuugsk",
-                        "......kzzuusk",
-                        "kkkkkkkSzzssk",
-                        "kSSSSSSSSSSSk",
-                        ".kkkkkkkkkkk.",
-                    ]
-                } else {
-                    &[
-                        ".......kkkkkk",
-                        "......kzuuzsk",
-                        "......kzgzzsk",
-                        "......kzzugsk",
-                        "kkkkkkkSzzssk",
-                        "kSSSSSSSSSSSk",
-                        ".kkkkkkkkkkk.",
-                    ]
-                },
-            );
-            // Animated typing paw tapping keyboard
-            plot(&mut g, 20, if f { 21 } else { 22 }, b'b');
-            plot(&mut g, 21, if f { 21 } else { 22 }, b'm');
+            // Subtle typing rhythm + glowing laptop screen shimmer + floating code sparkles
+            let mut b = base.shifted(0, if f == 1 || f == 3 { -1 } else { 0 });
+            if f == 1 || f == 2 {
+                for y in 39..55 {
+                    for x in 38..53 {
+                        if let Some([r, g, bl, a]) = b.get_pixel(x, y) {
+                            if a > 200 && bl > r.saturating_add(15) && bl > 100 {
+                                let boost = if f == 1 { 52 } else { 28 };
+                                b.set_pixel(
+                                    x,
+                                    y,
+                                    r.saturating_add(boost / 2),
+                                    g.saturating_add(boost),
+                                    bl.saturating_add(boost / 2),
+                                    255,
+                                );
+                            }
+                        }
+                    }
+                }
+                // Live green cursor dot on screen
+                b.set_pixel(44, 46, 120, 252, 175, 255);
+                b.set_pixel(45, 46, 120, 252, 175, 255);
+            }
+            match f {
+                1 => draw_sparkle(&mut b, 47, 35, 'g', false),
+                2 => draw_sparkle(&mut b, 48, 33, 'a', true),
+                3 => draw_sparkle(&mut b, 49, 31, 'g', false),
+                _ => {}
+            }
+            b
         }
         Pose::Meeting => {
-            draw_front_cat(&mut g, 16, 26, f, false);
-            draw_face(&mut g, 12, 20, 12, Face::Neutral);
-            stamp(
-                &mut g,
-                6,
-                4,
-                &[
-                    "......uuuuuuuu......",
-                    "....uu........uu....",
-                    "...u............u...",
-                    "..u..............u..",
-                    ".u................u.",
-                    ".u................u.",
-                    "UUu..............uUU",
-                    "UUu..............uUU",
-                    "UUu..............uUU",
-                    ".UUu................",
-                    "..uuu...............",
-                    "....uuuu............",
-                ],
-            );
-            plot(&mut g, 14, 15, if f { b'w' } else { b'g' });
-            plot(&mut g, 15, 15, b'g');
-            if f {
-                stamp(&mut g, 28, 8, &[".u", "..u", "..u", ".u"]);
-                stamp(&mut g, 31, 7, &[".u", "..u", "..u", "..u", ".u"]);
+            // Pulsing live green mic LED + animated expanding soundwave arcs!
+            let mut b = base.shifted(0, if f == 2 { -1 } else { 0 });
+            if f == 1 || f == 2 {
+                for y in 26..35 {
+                    for x in 24..43 {
+                        if let Some([r, g, _bl, a]) = b.get_pixel(x, y) {
+                            if a > 200 && g > r.saturating_add(25) && g > 120 {
+                                let col = if f == 1 {
+                                    [160, 255, 195]
+                                } else {
+                                    [96, 240, 150]
+                                };
+                                b.set_pixel(x, y, col[0], col[1], col[2], 255);
+                            }
+                        }
+                    }
+                }
             }
+            match f {
+                1 => stamp_rgba(&mut b, 47, 17, &[".u", "..u", "..u", ".u"], false),
+                2 => {
+                    stamp_rgba(&mut b, 47, 17, &[".u", "..u", "..u", ".u"], false);
+                    stamp_rgba(&mut b, 50, 15, &[".a", "..a", "..a", "..a", ".a"], false);
+                }
+                3 => stamp_rgba(&mut b, 51, 15, &[".u", "..u", "..u", "..u", ".u"], false),
+                _ => {}
+            }
+            b
         }
         Pose::Entertainment => {
-            draw_loaf_cat(&mut g, 13, 26, false, f);
-            draw_face(&mut g, 15, 19, 16, Face::Happy);
-            stamp(
-                &mut g,
-                25,
-                if f { 15 } else { 16 },
-                &[
-                    "..yYwy..",
-                    ".YwyYwy.",
-                    ".kkkkkk.",
-                    ".krwrwk.",
-                    ".krwrwk.",
-                    ".krwrwk.",
-                    ".krwrwk.",
-                    ".kkkkkk.",
-                ],
-            );
-            if f {
-                stamp(&mut g, 28, 12, &["Y", "y"]);
-                stamp(&mut g, 3, 6, &[".t.", "twt", ".t."]);
+            // Warm movie-glow popcorn shimmer + hopping golden puff + purple sparkle!
+            let mut b = base.clone();
+            if f == 1 || f == 2 {
+                for y in 36..58 {
+                    for x in 46..63 {
+                        if let Some([r, g, bl, a]) = b.get_pixel(x, y) {
+                            if a > 200 && r > 180 && g > 155 && bl < 175 {
+                                b.set_pixel(
+                                    x,
+                                    y,
+                                    r.saturating_add(26),
+                                    g.saturating_add(28),
+                                    bl.saturating_add(16),
+                                    255,
+                                );
+                            }
+                        }
+                    }
+                }
             }
+            match f {
+                1 => {
+                    stamp_rgba(&mut b, 51, 36, &["YY", "yY"], false);
+                    draw_sparkle(&mut b, 14, 18, 't', false);
+                }
+                2 => {
+                    stamp_rgba(&mut b, 52, 33, &["wY", "Yy"], false);
+                    draw_sparkle(&mut b, 14, 18, 't', true);
+                }
+                3 => {
+                    stamp_rgba(&mut b, 53, 36, &["yY"], false);
+                    draw_sparkle(&mut b, 16, 16, 'y', false);
+                }
+                _ => {}
+            }
+            b
         }
         Pose::Charge => {
-            draw_front_cat(&mut g, 15, 26, true, f);
-            draw_face(&mut g, 11, 19, 12, Face::Happy);
-            stamp(
-                &mut g,
-                25,
-                if f { 3 } else { 4 },
-                if f {
-                    &[
-                        "...kww",
-                        "..kwy.",
-                        ".kwwyk",
-                        "kwwwwk",
-                        "..kwy.",
-                        ".kwk..",
-                        "kwk...",
-                    ]
-                } else {
-                    &[
-                        "...kyy",
-                        "..kyy.",
-                        ".kyyyk",
-                        "kyyyyk",
-                        "..kyy.",
-                        ".kyk..",
-                        "kyk...",
-                    ]
-                },
-            );
-            if f {
-                plot(&mut g, 24, 4, b'Y');
-                plot(&mut g, 32, 7, b'Y');
+            // Bright pulsing golden bolt + crackling sparkles + energetic bounce!
+            let mut b = base.shifted(0, if f == 1 || f == 3 { -1 } else { 0 });
+            if f == 1 || f == 2 {
+                for y in 5..27 {
+                    for x in 44..62 {
+                        if let Some([r, g, bl, a]) = b.get_pixel(x, y) {
+                            if a > 180 && r > 150 && g > 120 && bl < 130 {
+                                let col = if f == 1 {
+                                    [255, 252, 195]
+                                } else {
+                                    [255, 232, 110]
+                                };
+                                b.set_pixel(x, y, col[0], col[1], col[2], 255);
+                            }
+                        }
+                    }
+                }
             }
+            match f {
+                1 => {
+                    draw_sparkle(&mut b, 45, 9, 'y', false);
+                    draw_sparkle(&mut b, 58, 17, 'y', false);
+                }
+                2 => {
+                    draw_sparkle(&mut b, 44, 16, 'y', true);
+                    draw_sparkle(&mut b, 59, 9, 'y', false);
+                }
+                3 => draw_sparkle(&mut b, 57, 22, 'y', false),
+                _ => {}
+            }
+            b
         }
         Pose::LowBat => {
-            draw_loaf_cat(&mut g, 16, 26, true, false);
-            draw_face(&mut g, 18, 22, 19, Face::Drowsy);
-            stamp(
-                &mut g,
-                20,
-                5,
-                if f {
-                    &[
-                        "sssssssss.",
-                        "sdd.....ss",
-                        "sdd.....ss",
-                        "sdd.....ss",
-                        "sssssssss.",
-                    ]
-                } else {
-                    &[
-                        "sssssssss.",
-                        "srr.....ss",
-                        "srr.....ss",
-                        "srr.....ss",
-                        "sssssssss.",
-                    ]
-                },
-            );
+            // Blinking red low-battery cell + heavy drowsy dip!
+            let mut b = base.shifted(0, if f >= 2 { 1 } else { 0 });
+            if f == 2 || f == 3 {
+                for y in 15..25 {
+                    for x in 34..43 {
+                        if let Some([r, g, _bl, a]) = b.get_pixel(x, y) {
+                            if a > 200 && r > g.saturating_add(45) && r > 120 {
+                                b.set_pixel(x, y, 48, 36, 38, 255);
+                            }
+                        }
+                    }
+                }
+            }
+            b
         }
         Pose::Glasses => {
-            draw_front_cat(&mut g, 16, 26, f, false);
-            draw_face(&mut g, 12, 20, 12, Face::Neutral);
-            stamp(
-                &mut g,
-                8,
-                9,
-                if f {
-                    &[
-                        ".kkkkk...kkkkk..",
-                        "kwwaaakkkwwaaak.",
-                        "kwaaaak.kwaaaak.",
-                        "kaaaaak.kaaaaak.",
-                        ".kkkkk...kkkkk..",
-                    ]
-                } else {
-                    &[
-                        ".kkkkk...kkkkk..",
-                        "kaawaaakkkaawaa.",
-                        "kaaaaak.kaaaaak.",
-                        "kaaaaak.kaaaaak.",
-                        ".kkkkk...kkkkk..",
-                    ]
-                },
-            );
+            // Smooth diagonal white glint sweeping across the blue-light lenses!
+            let mut b = base.shifted(0, if f == 2 { -1 } else { 0 });
+            let band = (f as i32) * 5;
+            for y in 15..26 {
+                for x in 15..43 {
+                    if let Some([r, g, bl, a]) = b.get_pixel(x, y) {
+                        if a > 200 && bl > r.saturating_add(15) && g > r.saturating_add(10) && bl > 130 {
+                            let diag = (x as i32 + y as i32) % 18;
+                            if diag == band || diag == band + 1 {
+                                b.set_pixel(x, y, 240, 252, 255, 255);
+                            }
+                        }
+                    }
+                }
+            }
+            b
         }
         Pose::Drink => {
-            draw_front_cat(&mut g, 16, 26, f, false);
-            draw_face(&mut g, 12, 20, 12, Face::Happy);
-            stamp(
-                &mut g,
-                12,
-                if f { 17 } else { 18 },
+            // Crisp original sit.png + animated sky-blue pixel water glass + rising bubbles!
+            let mut b = base.shifted(0, if f == 2 { -1 } else { 0 });
+            let gy = if f == 1 || f == 2 { 39 } else { 40 };
+            stamp_rgba(
+                &mut b,
+                25,
+                gy,
                 &[
-                    "kkkkkkkk",
-                    "kaaaaaak",
-                    "kuuuauuk",
-                    "kuuuuauk",
-                    "kUUuuUUk",
-                    ".kkkkkk.",
+                    ".kkkkkkkkkkk.",
+                    "kkaaaaaaaaakk",
+                    "kkuuuuuuuuukk",
+                    "kkuauuuuuuukk",
+                    "kkuuuuuauuukk",
+                    "kkUUuuuuUUUkk",
+                    "kkUUUUUUUUUkk",
+                    ".kkkkkkkkkkk.",
                 ],
+                true,
             );
-            if f {
-                plot(&mut g, 16, 15, b'a');
+            match f {
+                1 => draw_sparkle(&mut b, 31, gy - 3, 'a', false),
+                2 => draw_sparkle(&mut b, 33, gy - 5, 'a', true),
+                3 => draw_sparkle(&mut b, 29, gy - 7, 'a', false),
+                _ => {}
             }
+            b
         }
         Pose::Snack => {
-            draw_front_cat(&mut g, 16, 26, f, false);
-            draw_face(&mut g, 12, 20, 12, Face::Love);
-            stamp(
-                &mut g,
-                11,
-                if f { 18 } else { 19 },
+            // Crisp original sit.png + bobbing orange pixel fish treat + pink heart!
+            let mut b = base.shifted(0, if f == 1 || f == 3 { -1 } else { 0 });
+            let fy = if f == 1 || f == 2 { 39 } else { 41 };
+            stamp_rgba(
+                &mut b,
+                22,
+                fy,
                 &[
-                    "..oooo...O",
-                    ".oowooo.OO",
-                    "oooooooOOO",
-                    ".oooooo.OO",
-                    "..oooo...O",
+                    "...oooooo....OO.",
+                    ".oookwoooo..OOO.",
+                    "ooooooooooooOOOO",
+                    "ooooooooooooOOOO",
+                    ".ooooooooo..OOO.",
+                    "...oooooo....OO.",
                 ],
+                true,
             );
+            match f {
+                1 => stamp_rgba(&mut b, 29, 4, &[".p.p.", "ppppp", ".ppp.", "..p.."], false),
+                2 => stamp_rgba(&mut b, 29, 2, &[".p.p.", "ppppp", ".ppp.", "..p.."], false),
+                3 => draw_sparkle(&mut b, 48, 12, 'y', false),
+                _ => {}
+            }
+            b
         }
         Pose::Celebrate => {
-            let bounce = if f { -2 } else { 0 };
-            draw_front_cat(&mut g, 16, 26 + bounce, true, true);
-            draw_face(&mut g, 12, 20, 12 + bounce, Face::Love);
-            stamp(&mut g, 2, if f { 2 } else { 4 }, &[".y.", "ywy", ".y."]);
-            stamp(&mut g, 30, if f { 4 } else { 2 }, &[".g.", "gwg", ".g."]);
-            stamp(&mut g, 14, if f { 0 } else { 1 }, &[".p.p.", "ppppp", ".ppp.", "..p.."]);
+            // Joyful leaping bounce + twinkling gold/green stars + floating pink heart!
+            let dy = match f {
+                1 => -3,
+                2 => -5,
+                3 => -2,
+                _ => 0,
+            };
+            let mut b = base.shifted(0, dy);
+            match f {
+                0 => {
+                    draw_sparkle(&mut b, 10, 14, 'y', true);
+                    draw_sparkle(&mut b, 53, 18, 'g', false);
+                }
+                1 => {
+                    draw_sparkle(&mut b, 10, 12, 'y', false);
+                    draw_sparkle(&mut b, 53, 14, 'g', true);
+                    stamp_rgba(&mut b, 29, 5, &[".p.p.", "ppppp", ".ppp.", "..p.."], false);
+                }
+                2 => {
+                    draw_sparkle(&mut b, 8, 16, 't', true);
+                    draw_sparkle(&mut b, 55, 11, 'y', true);
+                    stamp_rgba(&mut b, 29, 2, &[".p.p.", "ppppp", ".ppp.", "..p.."], false);
+                }
+                _ => {
+                    draw_sparkle(&mut b, 12, 10, 'g', true);
+                    draw_sparkle(&mut b, 52, 18, 't', false);
+                }
+            }
+            b
         }
         Pose::Jump => {
-            draw_jump_cat(&mut g, 16, 24, f);
-            draw_face(&mut g, 20, 24, if f { 11 } else { 13 }, Face::Happy);
-            stamp(&mut g, 30, 3, &[".y.", "ywy", ".y."]);
+            let dy = match f {
+                1 => -3,
+                2 => -5,
+                3 => -2,
+                _ => 0,
+            };
+            let mut b = base.shifted(0, dy);
+            if f == 1 || f == 2 {
+                draw_sparkle(&mut b, 53, 14, 'y', f == 2);
+            }
+            b
         }
         Pose::Stretch => {
-            draw_stretch_cat(&mut g, 16, 26, f);
-            draw_face(&mut g, 20, 24, 19, Face::Happy);
-            stamp(&mut g, 4, 5, &[".y.", "ywy", ".y."]);
+            let mut b = base.shifted(if f == 2 { 1 } else { 0 }, 0);
+            if f == 1 || f == 2 {
+                draw_sparkle(&mut b, 14, 18, 'y', f == 2);
+            }
+            b
         }
-    }
+    };
 
-    BgraBuffer::from_grid(&g, scale)
+    if scale > 1 {
+        buf = buf.scaled(scale);
+    }
+    buf
 }
 
 #[cfg(test)]
@@ -705,13 +641,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn grid_has_over_700_cells() {
-        assert!(GRID_CELLS >= 700, "expected >= 700 cells, got {GRID_CELLS}");
-        assert_eq!(GRID_CELLS, 1008);
+    fn grid_is_4096_cells() {
+        assert_eq!(GRID_W, 64);
+        assert_eq!(GRID_H, 64);
+        assert_eq!(GRID_CELLS, 4096);
     }
 
     #[test]
-    fn bgra_buffer_renders_non_empty_pixels_for_all_poses_and_frames() {
+    fn bgra_buffer_renders_all_15_poses_with_real_4_frame_animation() {
         let poses = [
             "sit",
             "loaf",
@@ -730,13 +667,20 @@ mod tests {
             "stretch",
         ];
         for name in poses {
-            let f0 = render_pet_bgra(Pose::from_str(name), 0, 2);
-            let f1 = render_pet_bgra(Pose::from_str(name), 1, 2);
-            assert_eq!(f0.width, (GRID_W * 2) as u32);
-            assert_eq!(f0.height, (GRID_H * 2) as u32);
-            assert_eq!(f0.bgra.len(), (f0.width * f0.height * 4) as usize);
-            assert!(f0.bgra.iter().any(|&v| v > 0), "{name} frame 0 should draw pixels");
-            assert_ne!(f0.bgra, f1.bgra, "{name} should animate between frame 0 and frame 1");
+            let f0 = render_pet_bgra(Pose::from_str(name), 0, 1);
+            let f1 = render_pet_bgra(Pose::from_str(name), 1, 1);
+            let f2 = render_pet_bgra(Pose::from_str(name), 2, 1);
+            assert_eq!(f0.width, 64);
+            assert_eq!(f0.height, 64);
+            assert_eq!(f0.bgra.len(), 64 * 64 * 4);
+            assert!(
+                f0.bgra.iter().any(|&v| v > 0),
+                "{name} frame 0 should draw non-empty pixels"
+            );
+            assert!(
+                f0.bgra != f1.bgra || f0.bgra != f2.bgra,
+                "{name} should animate across frames"
+            );
         }
     }
 

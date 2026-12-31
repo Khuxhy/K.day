@@ -4,7 +4,7 @@ import type { FloatingPoseName } from '../lib/petEvents';
 import type { PetStyle } from '../types';
 
 export const BAGIRA_STYLES: Array<{ id: PetStyle; label: string; src: string }> = [
-  { id: 'buffer', label: 'BGRA 1K', src: '' },
+  { id: 'buffer', label: 'BGRA 4K', src: '' },
   { id: 'pixel', label: 'Pixel', src: '/bagira/pixel/sit.png' },
   { id: 'chibi', label: 'Chibi', src: '/bagira/chibi/sit.png' },
 ];

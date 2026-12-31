@@ -12,16 +12,15 @@ interface RenderedPetFrame {
 const frameCache = new Map<string, ImageData>();
 
 function frameCadenceMs(pose: FloatingPoseName): number {
-  if (pose === 'coding') return 280;
-  if (pose === 'celebrate' || pose === 'jump' || pose === 'charge') return 420;
-  if (pose === 'meeting' || pose === 'lowbat' || pose === 'entertainment' || pose === 'glasses') {
-    return 650;
-  }
-  if (pose === 'drink' || pose === 'snack' || pose === 'watch') return 550;
-  return 1600; // Gentle sit/loaf/sleep blink & tail flick
+  if (pose === 'coding') return 220;
+  if (pose === 'celebrate' || pose === 'jump') return 180;
+  if (pose === 'charge') return 260;
+  if (pose === 'meeting' || pose === 'entertainment' || pose === 'glasses') return 360;
+  if (pose === 'lowbat' || pose === 'drink' || pose === 'snack' || pose === 'watch') return 420;
+  return 650; // Gentle sit/loaf/sleep breathing & rising zZ
 }
 
-async function fetchFrame(pose: FloatingPoseName, frame: 0 | 1): Promise<ImageData | null> {
+async function fetchFrame(pose: FloatingPoseName, frame: number): Promise<ImageData | null> {
   const key = `${pose}:${frame}`;
   const cached = frameCache.get(key);
   if (cached) return cached;
@@ -53,20 +52,20 @@ export function BagiraCanvas({
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [frame, setFrame] = useState<0 | 1>(0);
-  const [dims, setDims] = useState<{ w: number; h: number }>({ w: 72, h: 52 });
+  const [frame, setFrame] = useState<number>(0);
+  const [dims, setDims] = useState<{ w: number; h: number }>({ w: 128, h: 128 });
 
-  // Cycle real Rust-rendered frame 0 <-> frame 1 at pose-specific cadence
+  // Smooth 4-frame pure-Rust BGRA animation loop (0 -> 1 -> 2 -> 3)
   useEffect(() => {
     setFrame(0);
     const id = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      setFrame((prev) => (prev === 0 ? 1 : 0));
+      setFrame((prev) => (prev + 1) % 4);
     }, frameCadenceMs(pose));
     return () => window.clearInterval(id);
   }, [pose]);
 
-  // Fetch & blit pure-Rust BGRA pixel buffer onto crisp canvas
+  // Fetch & blit pure-Rust 64x64 (4,096-cell) BGRA pixel buffer onto crisp canvas
   useEffect(() => {
     let active = true;
     fetchFrame(pose, frame).then((imgData) => {
@@ -96,7 +95,7 @@ export function BagiraCanvas({
       ref={canvasRef}
       width={dims.w}
       height={dims.h}
-      aria-label={`Bagira BGRA buffer (${pose})`}
+      aria-label={`Bagira 4096-cell BGRA (${pose})`}
       className={className}
       style={{
         width: size,
