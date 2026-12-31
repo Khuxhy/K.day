@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowUpCircle, Cat, CheckCircle2, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
-import { BagiraAnimated } from './BagiraAnimated';
+import { ALL_BAGIRA_ANIM_POSES, BagiraAnimated } from './BagiraAnimated';
 import { isDesktopApp, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart, triggerFloatingPet } from '../lib/storage';
 import { FALLBACK_APP_VERSION, checkForUpdates, openExternalUrl, type UpdateInfo } from '../lib/updater';
 import type { AppData, FloatingPetMode, Settings, ThemeDefinition } from '../types';
@@ -36,6 +36,7 @@ export function SettingsView({
   const desktop = isDesktopApp();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'up-to-date' | 'error'>('idle');
+  const [showPoseGallery, setShowPoseGallery] = useState(false);
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
@@ -152,6 +153,31 @@ export function SettingsView({
                   );
                 })}
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowPoseGallery((v) => !v)}
+                className="w-full rounded-lg border border-border bg-bg px-2 py-1 text-[10.5px] font-medium text-muted transition hover:bg-surface-2 hover:text-text"
+              >
+                {showPoseGallery ? 'Hide animated poses' : 'Show all 15 animated poses'}
+              </button>
+
+              {showPoseGallery && (
+                <div className="grid grid-cols-5 gap-1 rounded-lg border border-border bg-bg p-1.5">
+                  {ALL_BAGIRA_ANIM_POSES.map((item) => (
+                    <button
+                      key={item.pose}
+                      type="button"
+                      onClick={() => triggerFloatingPet(item.label, item.pose, 4000)}
+                      title={`Preview ${item.label}`}
+                      className="flex flex-col items-center justify-center gap-0.5 rounded-md p-1 transition hover:bg-surface-2"
+                    >
+                      <BagiraAnimated pose={item.pose} size={32} />
+                      <span className="text-[8.5px] text-muted">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {desktop && (
                 <div className="flex items-center justify-between gap-2 pt-1">

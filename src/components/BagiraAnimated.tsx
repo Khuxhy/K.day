@@ -17,300 +17,564 @@ export type BagiraAnimPose =
   | 'jump'
   | 'stretch';
 
-// Mirrored ASCII half-grid (inspired directly by Muelle's apps/dock/src/mascot/art.rs + cat.rs!)
-// Zero image files — rendered procedurally as crisp pixel rectangles in SVG.
-// Palette: k=outline, b=dark fur, s=fur highlight, n=inner ear, p=pink nose/cheek, c=cream paw
-const HALF_BODY: string[] = [
+export const ALL_BAGIRA_ANIM_POSES: Array<{ pose: BagiraAnimPose; label: string }> = [
+  { pose: 'sit', label: 'Sit' },
+  { pose: 'loaf', label: 'Loaf' },
+  { pose: 'sleep', label: 'Sleep' },
+  { pose: 'watch', label: 'Typing' },
+  { pose: 'coding', label: 'Coding' },
+  { pose: 'entertainment', label: 'Browser' },
+  { pose: 'meeting', label: 'Teams' },
+  { pose: 'charge', label: 'Plugged' },
+  { pose: 'lowbat', label: 'Low Bat' },
+  { pose: 'celebrate', label: 'All Done' },
+  { pose: 'glasses', label: 'Eye Care' },
+  { pose: 'drink', label: 'Hydrate' },
+  { pose: 'snack', label: 'Snack' },
+  { pose: 'jump', label: 'Jump' },
+  { pose: 'stretch', label: 'Stretch' },
+];
+
+type FaceKind = 'neutral' | 'happy' | 'love' | 'sad' | 'sleep' | 'watch';
+type Mark = [row: number, col: number, ch: string];
+type Patch = [row: number, col: number, rows: string[]];
+
+// Mirrored 26-column pixel grid (exact technique from Muelle's apps/dock/src/mascot/art.rs & cat.rs!)
+// Left half (12 cols) mirrors symmetrically onto right half; tail & highlights are patched on top.
+const CAT_HALF: string[] = [
   '.....kk.....',
-  '....kbnk....',
-  '....kbnk.kkk',
-  '...kbbnbbbbb',
-  '..kbbbbbbbbb',
-  '..kbbbsbbbbb',
-  '..kbbbbbbbbb',
-  '..kbbbbbbbbb',
-  '..kbbbbbbbbb',
-  '.kkbbbbbbbbb',
-  '..kbbbbbbbbb',
-  '.kkbbbbbbbbb',
-  '..kbbbbbbbbb',
-  '..kbbbbsbbbb',
-  '..kbbbbbbbbb',
-  '...kbbbsbbbb',
-  '...kbbkbbbsb',
-  '...kkkkbbbkk',
+  '....kBnk....',
+  '....kBnnkkkk',
+  '...kBBnBSSSS',
+  '..kBBBBBSBSS',
+  '..kBBBBBBBBB',
+  '..kBBBcccccc',
+  '..kBBccccccc',
+  '..kBcccccccc',
+  'kkkBcccccccc',
+  '..kBcccccccc',
+  'kkkBcccccccc',
+  '..kBcccccccc',
+  '..kBBccccccc',
+  '..kBBccccccc',
+  '...kBBcccccc',
+  '...kBBkccckc',
+  '...kkkkccckk',
   '......kkkk..',
 ];
 
+const CAT_TAIL_PATCH: Patch = [
+  12,
+  21,
+  ['..kk.', '.kBsk', '.ksBk', '.kBBk', 'BBBk.', 'kkk..'],
+];
+
+const CAT_FOREHEAD_HIGHLIGHT: Patch = [4, 4, ['hh', 'h.']];
+
+// Step / paw lift patch for jump/celebrate
+const CAT_STEP_PATCH: Patch = [17, 6, ['kkkk', '    ']];
+
+// Bagira's cohesive warm charcoal-black Persian palette (crisp on BOTH dark and light themes!)
 const PALETTE: Record<string, string> = {
-  k: '#0e0f14',
-  b: '#23262f',
-  s: '#343846',
-  n: '#6e4e58',
-  p: '#f4a4b4',
-  e: '#f59e0b', // Bagira's signature amber-orange eyes
-  w: '#fff7ed',
+  // Body & fur shading (rich slate-charcoal so Bagira pops on dark backgrounds!)
+  k: '#111116', // Deep ink outline
+  B: '#2d313d', // Primary dark Persian fur
+  S: '#3d4354', // Subtle fur tuft stripe
+  c: '#4b5266', // Soft fluffy chest/face fur (lighter so orange eyes & rosy cheeks glow!)
+  s: '#5c647b', // Tail highlight band
+  h: '#8b95ad', // Forehead specular shine (plump glossy look!)
+  n: '#e899a8', // Soft pink inner ears & nose
+
+  // Face features
+  e: '#f59e0b', // Bagira's signature glowing amber-orange eyes
+  E: '#fde68a', // Eye sparkle highlight
+  p: '#f48ea4', // Rosy cheeks
+  m: '#e85d6c', // Happy open mouth inside
+  d: '#18181f', // Crisp mouth outline
+
+  // Props (cohesive Muelle-inspired vibrant pixel colors)
+  w: '#ffffff',
+  z: '#e2e8f0',
+  b: '#38bdf8', // Sky blue (water, laptop screen, headset)
+  L: '#0284c7', // Deeper blue (headset cup, water)
+  a: '#bae6fd', // Pale cyan (glasses tint, bubbles)
+  g: '#4ade80', // Live green (code line, mic dot)
+  r: '#ef4444', // Popcorn stripe / low battery
+  R: '#fca5a5', // Soft red glow
+  y: '#facc15', // Lightning / stars / butter popcorn
+  Y: '#fef08a', // Popcorn top / sparkle highlight
+  o: '#fb923c', // Orange fish treat
+  O: '#f97316', // Fish tail shade
+  q: '#1e293b', // Dark bezel / frame
+  t: '#c084fc', // Purple sparkle
 };
 
-interface PixelRect {
-  x: number;
-  y: number;
-  fill: string;
+const CAT_CHEEK: Mark[] = [
+  [11, 5, 'p'],
+  [11, 6, 'p'],
+];
+
+const CAT_OMEGA: Mark[] = [
+  [11, 9, 'd'],
+  [11, 11, 'd'],
+  [11, 12, 'd'],
+  [11, 14, 'd'],
+  [12, 10, 'd'],
+  [12, 13, 'd'],
+  [10, 11, 'n'],
+  [10, 12, 'n'],
+];
+
+const CAT_OPEN: Mark[] = [
+  [10, 11, 'n'],
+  [10, 12, 'n'],
+  [11, 10, 'd'],
+  [11, 11, 'd'],
+  [11, 12, 'd'],
+  [11, 13, 'd'],
+  [12, 10, 'd'],
+  [12, 11, 'm'],
+  [12, 12, 'm'],
+  [12, 13, 'd'],
+  [13, 11, 'd'],
+  [13, 12, 'd'],
+];
+
+function faceMarks(face: FaceKind): { mirror: Mark[]; raw: Mark[] } {
+  switch (face) {
+    case 'neutral':
+      return {
+        mirror: [
+          [7, 7, 'e'],
+          [8, 7, 'e'],
+          [9, 7, 'e'],
+          [8, 8, 'e'],
+          [9, 8, 'e'],
+          [7, 8, 'E'],
+          ...CAT_CHEEK,
+        ],
+        raw: CAT_OMEGA,
+      };
+    case 'watch':
+      return {
+        mirror: [
+          [6, 7, 'e'],
+          [7, 7, 'e'],
+          [8, 7, 'e'],
+          [9, 7, 'e'],
+          [6, 8, 'E'],
+          [7, 8, 'e'],
+          [8, 8, 'e'],
+          [9, 8, 'e'],
+          ...CAT_CHEEK,
+        ],
+        raw: [
+          [10, 11, 'n'],
+          [10, 12, 'n'],
+          [11, 11, 'd'],
+          [11, 12, 'd'],
+          [12, 11, 'm'],
+          [12, 12, 'm'],
+        ],
+      };
+    case 'happy':
+      return {
+        mirror: [
+          [9, 5, 'e'],
+          [8, 6, 'e'],
+          [8, 7, 'e'],
+          [9, 8, 'e'],
+          ...CAT_CHEEK,
+        ],
+        raw: CAT_OPEN,
+      };
+    case 'love':
+      return {
+        mirror: [
+          [8, 6, 'e'],
+          [8, 7, 'e'],
+          [9, 8, 'e'],
+          [10, 6, 'e'],
+          [10, 7, 'e'],
+          ...CAT_CHEEK,
+        ],
+        raw: CAT_OPEN,
+      };
+    case 'sad':
+      return {
+        mirror: [
+          [9, 5, 'e'],
+          [10, 6, 'e'],
+          [10, 7, 'e'],
+          [9, 8, 'e'],
+          ...CAT_CHEEK,
+        ],
+        raw: [
+          [10, 11, 'n'],
+          [10, 12, 'n'],
+          [12, 10, 'd'],
+          [11, 11, 'd'],
+          [11, 12, 'd'],
+          [12, 13, 'd'],
+          [11, 15, 'b'],
+          [12, 15, 'b'],
+        ],
+      };
+    case 'sleep':
+      return {
+        mirror: [
+          [9, 6, 'e'],
+          [9, 7, 'e'],
+          [9, 8, 'e'],
+          ...CAT_CHEEK,
+        ],
+        raw: [
+          [11, 11, 'd'],
+          [11, 12, 'd'],
+          [12, 10, 'd'],
+          [12, 11, 'p'],
+          [12, 12, 'p'],
+          [12, 13, 'd'],
+          [13, 11, 'd'],
+          [13, 12, 'd'],
+        ],
+      };
+  }
 }
 
-function buildBodyPixels(): PixelRect[] {
-  const rects: PixelRect[] = [];
-  const halfW = 12;
-  for (let y = 0; y < HALF_BODY.length; y++) {
-    const row = HALF_BODY[y];
+const PET_W = 26;
+const PET_H = 19;
+const PET_MIRROR = 23;
+
+function buildCatGrid(face: FaceKind, step: boolean): string[][] {
+  const grid: string[][] = CAT_HALF.map((half) => {
+    const row = Array.from({ length: PET_W }, () => '.');
+    for (let x = 0; x < half.length; x++) {
+      const ch = half[x];
+      row[x] = ch;
+      const mx = PET_MIRROR - x;
+      if (mx < PET_W) row[mx] = ch;
+    }
+    return row;
+  });
+
+  const applyPatch = ([r, c, rows]: Patch) => {
+    for (let dy = 0; dy < rows.length; dy++) {
+      const line = rows[dy];
+      for (let dx = 0; dx < line.length; dx++) {
+        const ch = line[dx];
+        if (ch === '.') continue;
+        const yy = r + dy;
+        const xx = c + dx;
+        if (yy >= 0 && yy < grid.length && xx >= 0 && xx < PET_W) {
+          grid[yy][xx] = ch === ' ' ? '.' : ch;
+        }
+      }
+    }
+  };
+
+  applyPatch(CAT_FOREHEAD_HIGHLIGHT);
+  applyPatch(CAT_TAIL_PATCH);
+  if (step) applyPatch(CAT_STEP_PATCH);
+
+  const { mirror, raw } = faceMarks(face);
+  for (const [r, c, ch] of mirror) {
+    if (r < grid.length) {
+      if (c < PET_W) grid[r][c] = ch;
+      const mx = PET_MIRROR - c;
+      if (mx < PET_W) grid[r][mx] = ch;
+    }
+  }
+  for (const [r, c, ch] of raw) {
+    if (r < grid.length && c < PET_W) grid[r][c] = ch;
+  }
+
+  return grid;
+}
+
+// Pure pixel-grid props (exact Muelle held_image style!)
+interface PixelProp {
+  row: number;
+  col: number;
+  rows: string[];
+  className?: string;
+}
+
+const LAPTOP_PROP: PixelProp = {
+  row: 14,
+  col: 5,
+  rows: [
+    '.kkkkkkkkkkkkk.',
+    '.kzzzzbzbzzzzk.',
+    '.kzzzzbbbzzzzk.',
+    'kkkkkkkkkkkkkkk',
+  ],
+};
+
+const POPCORN_PROP: PixelProp = {
+  row: 11,
+  col: 18,
+  rows: [
+    '..YYwY.',
+    '.yYwYy.',
+    '.kkkkk.',
+    '.krwrw.',
+    '.krwrw.',
+    '.krwrw.',
+    '.kkkkk.',
+  ],
+  className: 'bagira-float-mini',
+};
+
+const HEADSET_PROP: PixelProp = {
+  row: 0,
+  col: 2,
+  rows: [
+    '.....bbbbbbbbbb.....',
+    '...bb..........bb...',
+    '..b..............b..',
+    '.b................b.',
+    '.b................b.',
+    '.b................b.',
+    'LLb..............bLL',
+    'LLb..............bLL',
+    'LLb..............bLL',
+    '.LLb................',
+    '..bbbb..............',
+    '......gg............',
+  ],
+};
+
+const GLASSES_PROP: PixelProp = {
+  row: 6,
+  col: 4,
+  rows: [
+    '.kkkkk....kkkkk.',
+    'kwaaakkkkkwaaak.',
+    'kaaaak...kaaaak.',
+    'kaaaak...kaaaak.',
+    '.kkkk.....kkkk..',
+  ],
+};
+
+const WATER_PROP: PixelProp = {
+  row: 12,
+  col: 9,
+  rows: [
+    'kkkkkkk',
+    'kaaaaak',
+    'kbbbbbk',
+    'kbabbbk',
+    'kLLbLLk',
+    '.kkkkk.',
+  ],
+  className: 'bagira-float-mini',
+};
+
+const FISH_PROP: PixelProp = {
+  row: 13,
+  col: 9,
+  rows: [
+    '..ooo..O',
+    '.oowooOO',
+    '.oooooOO',
+    '..ooo..O',
+  ],
+  className: 'bagira-float-mini',
+};
+
+const CHARGE_BOLT_PROP: PixelProp = {
+  row: 0,
+  col: 18,
+  rows: [
+    '...kyy',
+    '..kyy.',
+    '.kyyyk',
+    'kyyyyk',
+    '..kyy.',
+    '.kyy..',
+    'kyk...',
+  ],
+  className: 'bagira-pulse',
+};
+
+const LOWBAT_PROP: PixelProp = {
+  row: 0,
+  col: 17,
+  rows: [
+    'ssssssss.',
+    'srr...sss',
+    'srr...sss',
+    'ssssssss.',
+  ],
+  className: 'bagira-pulse',
+};
+
+const STARS_LEFT: PixelProp = {
+  row: 0,
+  col: 0,
+  rows: [
+    '.y.',
+    'ywy',
+    '.y.',
+  ],
+  className: 'bagira-pulse',
+};
+
+const STARS_RIGHT: PixelProp = {
+  row: 1,
+  col: 21,
+  rows: [
+    '.g.',
+    'gwg',
+    '.g.',
+  ],
+  className: 'bagira-pulse',
+};
+
+const HEART_TOP: PixelProp = {
+  row: -2,
+  col: 9,
+  rows: [
+    '.p.p.',
+    'ppppp',
+    '.ppp.',
+    '..p..',
+  ],
+  className: 'bagira-float-mini',
+};
+
+const ZZZ_PROP: PixelProp = {
+  row: -1,
+  col: 19,
+  rows: [
+    '..zzz',
+    '...z.',
+    '..z..',
+    '.zzzz',
+    '..z..',
+    '.zzz.',
+  ],
+  className: 'bagira-zzz',
+};
+
+const SPARKLE_MOVIE: PixelProp = {
+  row: 2,
+  col: 0,
+  rows: [
+    '.t.',
+    'twt',
+    '.t.',
+  ],
+  className: 'bagira-pulse',
+};
+
+function poseConfig(pose: BagiraAnimPose): { face: FaceKind; step: boolean; props: PixelProp[] } {
+  switch (pose) {
+    case 'sit':
+      return { face: 'neutral', step: false, props: [] };
+    case 'loaf':
+      return { face: 'sleep', step: false, props: [] };
+    case 'sleep':
+      return { face: 'sleep', step: false, props: [ZZZ_PROP] };
+    case 'watch':
+      return { face: 'watch', step: false, props: [] };
+    case 'coding':
+      return { face: 'neutral', step: false, props: [LAPTOP_PROP] };
+    case 'entertainment':
+      return { face: 'happy', step: false, props: [POPCORN_PROP, SPARKLE_MOVIE] };
+    case 'meeting':
+      return { face: 'neutral', step: false, props: [HEADSET_PROP] };
+    case 'charge':
+      return { face: 'happy', step: false, props: [CHARGE_BOLT_PROP] };
+    case 'lowbat':
+      return { face: 'sad', step: false, props: [LOWBAT_PROP] };
+    case 'celebrate':
+      return { face: 'love', step: true, props: [STARS_LEFT, STARS_RIGHT, HEART_TOP] };
+    case 'glasses':
+      return { face: 'neutral', step: false, props: [GLASSES_PROP] };
+    case 'drink':
+      return { face: 'happy', step: false, props: [WATER_PROP] };
+    case 'snack':
+      return { face: 'love', step: false, props: [FISH_PROP] };
+    case 'jump':
+      return { face: 'happy', step: true, props: [STARS_RIGHT] };
+    case 'stretch':
+      return { face: 'happy', step: true, props: [STARS_LEFT] };
+  }
+}
+
+function renderGrid(grid: string[][]) {
+  const rects: Array<{ x: number; y: number; fill: string }> = [];
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
     for (let x = 0; x < row.length; x++) {
-      const ch = row[x];
-      if (ch === '.') continue;
-      const fill = PALETTE[ch];
-      if (!fill) continue;
-      rects.push({ x, y, fill });
-      const mx = halfW * 2 - 1 - x;
-      if (mx !== x) rects.push({ x: mx, y, fill });
+      const fill = PALETTE[row[x]];
+      if (fill) rects.push({ x, y, fill });
     }
   }
   return rects;
 }
 
-const BODY_PIXELS = buildBodyPixels();
-
-function Eyes({ pose }: { pose: BagiraAnimPose }) {
-  // Sleeping / tired eyes
-  if (pose === 'sleep') {
-    return (
-      <g fill="#f59e0b" opacity="0.75">
-        <rect x="6" y="9" width="3" height="1" rx="0.3" />
-        <rect x="15" y="9" width="3" height="1" rx="0.3" />
-      </g>
-    );
+function renderProp(prop: PixelProp, keyPrefix: string) {
+  const rects: Array<{ x: number; y: number; fill: string }> = [];
+  for (let dy = 0; dy < prop.rows.length; dy++) {
+    const line = prop.rows[dy];
+    for (let dx = 0; dx < line.length; dx++) {
+      const fill = PALETTE[line[dx]];
+      if (fill) rects.push({ x: prop.col + dx, y: prop.row + dy, fill });
+    }
   }
-  if (pose === 'lowbat') {
-    return (
-      <g fill="#fbbf24" opacity="0.85">
-        <rect x="6" y="8" width="3" height="1" />
-        <rect x="6" y="9" width="3" height="1" fill="#0e0f14" opacity="0.5" />
-        <rect x="15" y="8" width="3" height="1" />
-        <rect x="15" y="9" width="3" height="1" fill="#0e0f14" opacity="0.5" />
-      </g>
-    );
-  }
-  // Happy ^ ^ or > < eyes
-  if (pose === 'celebrate' || pose === 'charge' || pose === 'snack') {
-    return (
-      <g fill="#fbbf24">
-        <rect x="6" y="9" width="1" height="1" />
-        <rect x="7" y="8" width="1" height="1" />
-        <rect x="8" y="9" width="1" height="1" />
-        <rect x="15" y="9" width="1" height="1" />
-        <rect x="16" y="8" width="1" height="1" />
-        <rect x="17" y="9" width="1" height="1" />
-      </g>
-    );
-  }
-  // Default big sparkly amber-orange eyes with blink animation!
-  const pupilShiftY = pose === 'watch' || pose === 'coding' ? -0.3 : 0;
   return (
-    <g className="bagira-blink" style={{ transformOrigin: '12px 9px' }}>
-      {/* Left eye */}
-      <rect x="6" y="7" width="3.5" height="3.2" rx="0.8" fill="#f59e0b" />
-      <rect x="7" y={7.6 + pupilShiftY} width="1.8" height="2" rx="0.5" fill="#111218" />
-      <rect x="7.1" y="7.4" width="0.9" height="0.9" fill="#fff7ed" />
-      {/* Right eye */}
-      <rect x="14.5" y="7" width="3.5" height="3.2" rx="0.8" fill="#f59e0b" />
-      <rect x="15.2" y={7.6 + pupilShiftY} width="1.8" height="2" rx="0.5" fill="#111218" />
-      <rect x="15.3" y="7.4" width="0.9" height="0.9" fill="#fff7ed" />
+    <g key={keyPrefix} className={prop.className}>
+      {rects.map((r, i) => (
+        <rect key={i} x={r.x} y={r.y} width={1} height={1} fill={r.fill} />
+      ))}
     </g>
   );
 }
 
-function PropsOverlay({ pose }: { pose: BagiraAnimPose }) {
-  switch (pose) {
-    case 'coding':
-      return (
-        <g>
-          {/* Tiny glowing laptop in front of Bagira */}
-          <rect x="5" y="13.5" width="14" height="5.5" rx="0.8" fill="#1e2230" stroke="#475569" strokeWidth="0.6" />
-          <rect x="6.2" y="14.5" width="11.6" height="3.5" rx="0.3" fill="#0f172a" />
-          {/* Animated scrolling code lines */}
-          <g className="bagira-code-pulse">
-            <rect x="7.2" y="15.2" width="5" height="0.7" rx="0.2" fill="#4ade80" />
-            <rect x="7.2" y="16.4" width="8" height="0.7" rx="0.2" fill="#7c9cff" />
-            <rect x="13" y="15.2" width="3.2" height="0.7" rx="0.2" fill="#fbbf24" />
-          </g>
-          {/* Typing paws */}
-          <rect className="bagira-paw-l" x="6" y="17.8" width="2.8" height="1.6" rx="0.6" fill="#2b2f3a" />
-          <rect className="bagira-paw-r" x="15.2" y="17.8" width="2.8" height="1.6" rx="0.6" fill="#2b2f3a" />
-        </g>
-      );
-
-    case 'meeting':
-      return (
-        <g>
-          {/* Headset band over head */}
-          <path d="M4.2 8.2 C4.2 0.8, 19.8 0.8, 19.8 8.2" fill="none" stroke="#38bdf8" strokeWidth="1.2" strokeLinecap="round" />
-          {/* Ear cups */}
-          <rect x="2.6" y="7" width="2.4" height="4.2" rx="0.8" fill="#0ea5e9" stroke="#0c4a6e" strokeWidth="0.4" />
-          <rect x="19" y="7" width="2.4" height="4.2" rx="0.8" fill="#0ea5e9" stroke="#0c4a6e" strokeWidth="0.4" />
-          {/* Boom mic + pulsing live indicator */}
-          <path d="M4.5 10.6 Q7 12.6 10.2 12.3" fill="none" stroke="#38bdf8" strokeWidth="0.7" strokeLinecap="round" />
-          <circle cx="10.5" cy="12.3" r="0.9" fill="#4ade80" className="bagira-pulse" />
-        </g>
-      );
-
-    case 'entertainment':
-      return (
-        <g>
-          {/* Striped popcorn cup on the right */}
-          <g transform="translate(17.5, 11.5)">
-            <rect x="0.2" y="2.2" width="5.6" height="5.2" rx="0.5" fill="#fef3c7" stroke="#b45309" strokeWidth="0.4" />
-            <rect x="1.1" y="2.4" width="1.1" height="4.8" fill="#ef4444" />
-            <rect x="3.8" y="2.4" width="1.1" height="4.8" fill="#ef4444" />
-            {/* Bouncing fluffy popcorn puffs */}
-            <g className="bagira-float-mini">
-              <circle cx="1.6" cy="1.8" r="1.1" fill="#fef08a" />
-              <circle cx="3.1" cy="1.2" r="1.2" fill="#fffbeb" />
-              <circle cx="4.5" cy="1.9" r="1" fill="#fde047" />
-            </g>
-          </g>
-          {/* Tiny glowing movie sparkle */}
-          <path d="M2 5 L2.6 6.2 L3.8 6.8 L2.6 7.4 L2 8.6 L1.4 7.4 L0.2 6.8 L1.4 6.2 Z" fill="#c084fc" className="bagira-pulse" />
-        </g>
-      );
-
-    case 'glasses':
-      return (
-        <g>
-          {/* Cute round blue-light glasses */}
-          <circle cx="7.7" cy="8.6" r="2.7" fill="rgba(56,189,248,0.16)" stroke="#7dd3fc" strokeWidth="0.7" />
-          <circle cx="16.3" cy="8.6" r="2.7" fill="rgba(56,189,248,0.16)" stroke="#7dd3fc" strokeWidth="0.7" />
-          <line x1="10.4" y1="8.6" x2="13.6" y2="8.6" stroke="#7dd3fc" strokeWidth="0.7" />
-          <line x1="4.5" y1="8.2" x2="5" y2="8.4" stroke="#7dd3fc" strokeWidth="0.6" />
-          <line x1="19" y1="8.4" x2="19.5" y2="8.2" stroke="#7dd3fc" strokeWidth="0.6" />
-          <line x1="6.4" y1="7.2" x2="7.5" y2="6.7" stroke="#fff" strokeWidth="0.5" opacity="0.8" />
-          <line x1="15" y1="7.2" x2="16.1" y2="6.7" stroke="#fff" strokeWidth="0.5" opacity="0.8" />
-        </g>
-      );
-
-    case 'drink':
-      return (
-        <g transform="translate(8.8, 12.2)">
-          <rect x="0.3" y="1" width="5.8" height="5.8" rx="0.8" fill="rgba(125,211,252,0.35)" stroke="#7dd3fc" strokeWidth="0.6" />
-          <rect x="0.8" y="2.8" width="4.8" height="3.6" rx="0.4" fill="#38bdf8" opacity="0.85" />
-          <circle cx="2.2" cy="4.4" r="0.5" fill="#e0f2fe" className="bagira-bubble" />
-          <circle cx="4.1" cy="3.8" r="0.4" fill="#e0f2fe" className="bagira-bubble-delay" />
-        </g>
-      );
-
-    case 'charge':
-      return (
-        <g className="bagira-pulse">
-          <path
-            d="M19.8 1.5 L16.8 6.4 L19.2 6.4 L17.8 11 L22.2 5.4 L19.6 5.4 Z"
-            fill="#facc15"
-            stroke="#ca8a04"
-            strokeWidth="0.45"
-            strokeLinejoin="round"
-          />
-        </g>
-      );
-
-    case 'lowbat':
-      return (
-        <g className="bagira-pulse" transform="translate(16.2, 2.2)">
-          <rect x="0" y="0" width="6.2" height="3.6" rx="0.7" fill="none" stroke="#f87171" strokeWidth="0.6" />
-          <rect x="6.2" y="1" width="0.8" height="1.6" rx="0.2" fill="#f87171" />
-          <rect x="0.9" y="0.9" width="1.6" height="1.8" rx="0.3" fill="#ef4444" />
-        </g>
-      );
-
-    case 'snack':
-      return (
-        <g className="bagira-float-mini" transform="translate(8.5, 13)">
-          {/* Tiny orange fish treat */}
-          <ellipse cx="3.2" cy="1.8" rx="2.4" ry="1.3" fill="#fb923c" />
-          <path d="M5.2 1.8 L7 0.5 L7 3.1 Z" fill="#f97316" />
-          <circle cx="2" cy="1.5" r="0.35" fill="#111218" />
-        </g>
-      );
-
-    case 'celebrate':
-      return (
-        <g>
-          <path d="M3 2 L3.7 3.5 L5.2 4.2 L3.7 4.9 L3 6.4 L2.3 4.9 L0.8 4.2 L2.3 3.5 Z" fill="#facc15" className="bagira-pulse" />
-          <path d="M21 1.5 L21.7 3 L23.2 3.7 L21.7 4.4 L21 5.9 L20.3 4.4 L18.8 3.7 L20.3 3 Z" fill="#4ade80" className="bagira-pulse" />
-          <circle cx="12" cy="1.5" r="0.8" fill="#f472b6" className="bagira-float-mini" />
-        </g>
-      );
-
-    case 'sleep':
-      return (
-        <g className="bagira-zzz" fill="#94a3b8" fontSize="4.2" fontWeight="700" fontFamily="monospace">
-          <text x="17.8" y="6.2">z</text>
-          <text x="20.4" y="3.8" fontSize="3.4">Z</text>
-        </g>
-      );
-
-    default:
-      return null;
-  }
-}
-
 export function BagiraAnimated({
   pose,
-  size = 52,
+  size = 56,
   className = '',
 }: {
   pose: BagiraAnimPose;
   size?: number;
   className?: string;
 }) {
-  const bodyPixels = useMemo(() => BODY_PIXELS, []);
-  const bodyClass =
+  const { face, step, props } = useMemo(() => poseConfig(pose), [pose]);
+  const bodyRects = useMemo(() => renderGrid(buildCatGrid(face, step)), [face, step]);
+
+  const animClass =
     pose === 'celebrate' || pose === 'jump'
       ? 'bagira-bounce'
-      : pose === 'coding' || pose === 'meeting' || pose === 'sit' || pose === 'loaf' || pose === 'sleep'
+      : pose === 'coding' || pose === 'sit' || pose === 'loaf' || pose === 'sleep' || pose === 'meeting'
         ? 'bagira-breathe'
         : '';
 
   return (
     <svg
       width={size}
-      height={size}
-      viewBox="0 0 24 20"
+      height={Math.round((size * (PET_H + 3)) / PET_W)}
+      viewBox={`0 -3 ${PET_W} ${PET_H + 3}`}
       role="img"
       aria-label={`Bagira (${pose})`}
-      className={`overflow-visible ${bodyClass} ${className}`}
-      style={{ shapeRendering: 'crispEdges' }}
+      className={`overflow-visible ${animClass} ${className}`}
+      style={{
+        shapeRendering: 'crispEdges',
+        filter: 'drop-shadow(0 2px 3px rgba(0, 0, 0, 0.32))',
+      }}
     >
-      {/* Animated wagging tail behind body */}
-      <g className="bagira-wag" style={{ transformOrigin: '19px 15px' }}>
-        <rect x="19" y="13" width="2" height="3" rx="0.5" fill="#23262f" />
-        <rect x="20" y="10" width="2" height="4" rx="0.5" fill="#23262f" />
-        <rect x="19.5" y="9" width="1.8" height="1.5" rx="0.5" fill="#343846" />
-      </g>
-
-      {/* Body pixels (mirrored like Muelle's cat.rs) */}
+      {/* Pure crisp pixel-grid body & face (no mixed vectors!) */}
       <g>
-        {bodyPixels.map((p, idx) => (
-          <rect key={idx} x={p.x} y={p.y} width={1.04} height={1.04} fill={p.fill} />
+        {bodyRects.map((r, i) => (
+          <rect key={i} x={r.x} y={r.y} width={1} height={1} fill={r.fill} />
         ))}
       </g>
 
-      {/* Tiny pink nose + rosy cheeks + ω mouth */}
-      <rect x="11.3" y="10.4" width="1.4" height="1" rx="0.3" fill="#f4a4b4" />
-      <rect x="5.4" y="10.6" width="1.4" height="0.8" rx="0.3" fill="#f4a4b4" opacity="0.45" />
-      <rect x="17.2" y="10.6" width="1.4" height="0.8" rx="0.3" fill="#f4a4b4" opacity="0.45" />
-      <path d="M10.4 11.7 Q11.2 12.5 12 11.7 Q12.8 12.5 13.6 11.7" fill="none" stroke="#94a3b8" strokeWidth="0.45" strokeLinecap="round" />
-
-      {/* Eyes */}
-      <Eyes pose={pose} />
-
-      {/* Event-driven animated props */}
-      <PropsOverlay pose={pose} />
+      {/* Pure crisp pixel-grid props */}
+      {props.map((p, idx) => renderProp(p, `${pose}-prop-${idx}`))}
     </svg>
   );
 }
