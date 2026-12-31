@@ -30,10 +30,39 @@ function shortLabel(title: string): string {
   return title;
 }
 
+const AI_NOTIFIED_STORAGE_KEY = 'kday-ai-notified-v1';
+
+function loadNotifiedMap(): Map<string, Set<AiThreshold>> {
+  const map = new Map<string, Set<AiThreshold>>();
+  try {
+    const raw = localStorage.getItem(AI_NOTIFIED_STORAGE_KEY);
+    if (!raw) return map;
+    const parsed = JSON.parse(raw) as Record<string, AiThreshold[]>;
+    for (const [k, list] of Object.entries(parsed)) {
+      if (Array.isArray(list)) map.set(k, new Set(list));
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return map;
+}
+
+function saveNotifiedMap(map: Map<string, Set<AiThreshold>>) {
+  try {
+    const obj: Record<string, AiThreshold[]> = {};
+    for (const [k, set] of map.entries()) {
+      obj[k] = Array.from(set);
+    }
+    localStorage.setItem(AI_NOTIFIED_STORAGE_KEY, JSON.stringify(obj));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
 export function AiQuotaStrip() {
   const [quotas, setQuotas] = useState<ActiveAiQuota[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const notifiedRef = useRef<Map<string, Set<AiThreshold>>>(new Map());
+  const notifiedRef = useRef<Map<string, Set<AiThreshold>>>(loadNotifiedMap());
 
   const load = useCallback(async (force = false) => {
     if (!isDesktopApp()) return;
@@ -43,18 +72,21 @@ export function AiQuotaStrip() {
       const items = await invoke<ActiveAiQuota[]>('get_ai_tools_status', { force });
       setQuotas(items);
 
-      // Trigger floating Bagira once per threshold (50% / 90% / 100%) on active providers
+      // Trigger floating Bagira ONCE per threshold per reset window (persisted across reloads!)
+      let changed = false;
       for (const provider of items) {
         const primary = provider.windows[0];
         if (!primary) continue;
-        let seen = notifiedRef.current.get(provider.id);
+        const winKey = `${provider.id}:${primary.title}:${primary.resetsText ?? 'none'}`;
+        let seen = notifiedRef.current.get(winKey);
         if (!seen) {
           seen = new Set<AiThreshold>();
-          notifiedRef.current.set(provider.id, seen);
+          notifiedRef.current.set(winKey, seen);
         }
         const crossed = evaluateAiUsageThreshold(provider.name, primary.usedPercent, seen);
         if (crossed) {
           seen.add(crossed.threshold);
+          changed = true;
           triggerFloatingPet(
             crossed.reaction.message,
             crossed.reaction.pose,
@@ -62,6 +94,7 @@ export function AiQuotaStrip() {
           );
         }
       }
+      if (changed) saveNotifiedMap(notifiedRef.current);
     } catch {
       // Quietly keep previous state on transient failure
     } finally {

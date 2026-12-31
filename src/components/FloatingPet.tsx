@@ -28,6 +28,13 @@ interface ActiveAppPayload {
   category?: ActiveCategory;
 }
 
+interface ActiveEvent {
+  seq: number;
+  message: string | null;
+  pose: FloatingPoseName;
+  expiresAt: number;
+}
+
 const VALID_POSES = new Set<FloatingPoseName>([
   'sit',
   'loaf',
@@ -75,8 +82,6 @@ const CHIBI_POSES = new Set<string>([
 ]);
 
 export function resolveSpriteSrc(pose: FloatingPoseName, style: PetStyle): string {
-  // Always use the exact matching crisp sprite when available in the chosen style,
-  // then fall back to the matching pose in the other style, then closest base pose.
   if (style === 'pixel') {
     if (PIXEL_POSES.has(pose)) return `/bagira/pixel/${pose}.png`;
     if (pose === 'drink' || pose === 'watch') return `/bagira/chibi/${pose}.png`;
@@ -115,30 +120,17 @@ export function FloatingPet() {
   const [style, setStyle] = useState<PetStyle>('pixel');
   const [mode, setMode] = useState<FloatingPetMode>('events');
   const [basePose, setBasePose] = useState<FloatingPoseName>('sit');
-  const [eventPose, setEventPose] = useState<FloatingPoseName | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [activeEvent, setActiveEvent] = useState<ActiveEvent | null>(null);
   const [visible, setVisible] = useState(false);
 
   const modeRef = useRef<FloatingPetMode>('events');
   modeRef.current = mode;
   const durationSecRef = useRef<number>(4);
-
-  const hideTimerRef = useRef<number | null>(null);
-  const bubbleTimerRef = useRef<number | null>(null);
+  const seqRef = useRef(0);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const draggedRef = useRef(false);
 
-  const clearTimers = () => {
-    if (hideTimerRef.current !== null) {
-      window.clearTimeout(hideTimerRef.current);
-      hideTimerRef.current = null;
-    }
-    if (bubbleTimerRef.current !== null) {
-      window.clearTimeout(bubbleTimerRef.current);
-      bubbleTimerRef.current = null;
-    }
-  };
-
+  // Load initial settings once
   useEffect(() => {
     invoke<Partial<AppData>>('load_data')
       .then((data) => {
@@ -165,6 +157,21 @@ export function FloatingPet() {
       });
   }, []);
 
+  // Dedicated expiration timer effect — immune to settings updates / StrictMode races!
+  useEffect(() => {
+    if (!activeEvent) return;
+    const remaining = Math.max(0, activeEvent.expiresAt - Date.now());
+    const clearId = window.setTimeout(() => {
+      setActiveEvent((cur) => (cur?.seq === activeEvent.seq ? null : cur));
+      if (modeRef.current !== 'always') {
+        setVisible(false);
+        invoke('hide_floating_pet').catch(() => {});
+      }
+    }, remaining);
+    return () => window.clearTimeout(clearId);
+  }, [activeEvent]);
+
+  // Listen to backend events, settings, and active foreground app
   useEffect(() => {
     let disposed = false;
     let unlistenEvent: (() => void) | undefined;
@@ -174,26 +181,20 @@ export function FloatingPet() {
     listen<PetEventPayload>('kday://pet-event', (event) => {
       if (disposed) return;
       const p = event.payload ?? {};
-      clearTimers();
       if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'buffer') setStyle(p.style);
       if (p.mode === 'events' || p.mode === 'always' || p.mode === 'off') setMode(p.mode);
-      setEventPose(normalizePose(p.pose));
-      setMessage(p.message ? p.message.trim() : null);
-      setVisible(true);
 
       const userMs = Math.max(1, Math.min(15, durationSecRef.current)) * 1000;
       const duration = p.durationMs ? Math.max(1000, Math.min(15000, p.durationMs)) : userMs;
-      bubbleTimerRef.current = window.setTimeout(() => {
-        setMessage(null);
-        setEventPose(null);
-      }, duration);
 
-      if ((p.mode ?? modeRef.current) !== 'always') {
-        hideTimerRef.current = window.setTimeout(() => {
-          setVisible(false);
-          invoke('hide_floating_pet').catch(() => {});
-        }, duration + 250);
-      }
+      seqRef.current += 1;
+      setVisible(true);
+      setActiveEvent({
+        seq: seqRef.current,
+        message: p.message ? p.message.trim() : null,
+        pose: normalizePose(p.pose),
+        expiresAt: Date.now() + duration,
+      });
     }).then((fn) => {
       if (disposed) fn();
       else unlistenEvent = fn;
@@ -203,18 +204,17 @@ export function FloatingPet() {
       if (disposed) return;
       const p = event.payload ?? {};
       if (typeof p.durationSec === 'number') {
-        durationSecRef.current = Math.max(1, Math.min(15, p.durationSec));
+        const nextSec = Math.max(1, Math.min(15, p.durationSec));
+        durationSecRef.current = nextSec;
       }
       if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'buffer') setStyle(p.style);
       if (p.mode === 'events' || p.mode === 'always' || p.mode === 'off') {
         setMode(p.mode);
         if (p.petEnabled && p.mode === 'always') {
-          clearTimers();
+          // IMPORTANT: do NOT cancel activeEvent timer — let any open bubble finish cleanly!
           setVisible(true);
         } else if (!p.petEnabled || p.mode === 'off') {
-          clearTimers();
-          setMessage(null);
-          setEventPose(null);
+          setActiveEvent(null);
           setVisible(false);
         }
       }
@@ -234,7 +234,6 @@ export function FloatingPet() {
 
     return () => {
       disposed = true;
-      clearTimers();
       unlistenEvent?.();
       unlistenSettings?.();
       unlistenApp?.();
@@ -278,7 +277,8 @@ export function FloatingPet() {
     }
   };
 
-  const activePose = eventPose ?? basePose;
+  const activePose = activeEvent?.pose ?? basePose;
+  const message = activeEvent?.message ?? null;
   const spriteSrc = resolveSpriteSrc(activePose, style);
   const isPixelArt = spriteSrc.includes('/pixel/');
   const accent = poseAccentBadge(activePose);
@@ -319,7 +319,6 @@ export function FloatingPet() {
           title="Click to open k.day · Drag to move"
           className="relative flex h-16 w-16 shrink-0 cursor-grab items-end justify-center bg-transparent p-0 outline-none active:cursor-grabbing"
         >
-          {/* Live context overlay indicators (pure CSS, zero extra image files) */}
           {activePose === 'meeting' && (
             <span className="bagira-pulse pointer-events-none absolute right-0.5 top-1 h-2 w-2 rounded-full bg-done shadow-[0_0_6px_rgba(74,222,128,0.9)]" />
           )}

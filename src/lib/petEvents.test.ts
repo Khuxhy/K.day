@@ -56,13 +56,13 @@ describe('evaluateAiUsageThreshold', () => {
     const seen = new Set<AiThreshold>();
     const r50 = evaluateAiUsageThreshold('Codex', 52, seen);
     expect(r50?.threshold).toBe(50);
-    expect(r50?.reaction.pose).toBe('coding');
+    expect(r50?.reaction.pose).toBe('watch');
     seen.add(50);
     expect(evaluateAiUsageThreshold('Codex', 60, seen)).toBeNull();
 
     const r90 = evaluateAiUsageThreshold('Codex', 91, seen);
     expect(r90?.threshold).toBe(90);
-    expect(r90?.reaction.pose).toBe('watch');
+    expect(r90?.reaction.pose).toBe('lowbat');
     seen.add(90);
 
     const r100 = evaluateAiUsageThreshold('Codex', 100, seen);

@@ -120,8 +120,8 @@ export function evaluateAiUsageThreshold(
       reaction: {
         kind: 'ai-threshold',
         message: `${toolName} is at ${clamped}% — almost out! o_o`,
-        pose: 'watch',
-        durationMs: 6500,
+        pose: 'lowbat',
+        durationMs: 4000,
       },
     };
   }
@@ -130,8 +130,8 @@ export function evaluateAiUsageThreshold(
     reaction: {
       kind: 'ai-threshold',
       message: `${toolName} crossed 50% usage!`,
-      pose: 'coding',
-      durationMs: 5500,
+      pose: 'watch',
+      durationMs: 4000,
     },
   };
 }
