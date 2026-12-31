@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpCircle, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus, Sparkles, X } from 'lucide-react';
-import { AiToolsView } from './components/AiToolsView';
+import { ArrowUpCircle, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus, X } from 'lucide-react';
+import { AiQuotaStrip } from './components/AiQuotaStrip';
 import { evaluateBatteryEvent } from './lib/petEvents';
 import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
@@ -54,7 +54,7 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(() => getTodayKey());
   const [viewMonth, setViewMonth] = useState(() => new Date().getMonth());
   const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
-  const [view, setView] = useState<'main' | 'settings' | 'ai'>('main');
+  const [view, setView] = useState<'main' | 'settings'>('main');
   const [draft, setDraft] = useState('');
   const [sweepExpanded, setSweepExpanded] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
@@ -267,7 +267,7 @@ export default function App() {
         setConfirmFutureTask(null);
       } else if (stickerOpen) {
         setStickerOpen(false);
-      } else if (view === 'settings' || view === 'ai') {
+      } else if (view === 'settings') {
         setView('main');
       } else {
         hideWindow();
@@ -532,12 +532,8 @@ export default function App() {
 
   const importData = (imported: AppData) => {
     const mergedSettings = { ...DEFAULT_SETTINGS, ...(imported.settings ?? {}) };
-    if (
-      mergedSettings.petStyle !== 'pixel' &&
-      mergedSettings.petStyle !== 'chibi' &&
-      mergedSettings.petStyle !== 'animated'
-    ) {
-      mergedSettings.petStyle = 'chibi';
+    if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
+      mergedSettings.petStyle = 'pixel';
     }
     setData({
       tasks: imported.tasks,
@@ -659,9 +655,7 @@ export default function App() {
         />
       )}
 
-      {view === 'ai' ? (
-        <AiToolsView onBack={() => setView('main')} />
-      ) : view === 'settings' ? (
+      {view === 'settings' ? (
         <SettingsView
           settings={data.settings}
           themes={allThemes}
@@ -743,15 +737,6 @@ export default function App() {
               )}
               <button
                 type="button"
-                onClick={() => setView('ai')}
-                title="AI Tools"
-                className="rounded-md p-1 text-muted transition hover:bg-surface-2 hover:text-text"
-                aria-label="AI Tools"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
                 onClick={() => setView('settings')}
                 title="Settings"
                 className="rounded-md p-1 text-muted transition hover:bg-surface-2 hover:text-text"
@@ -781,6 +766,9 @@ export default function App() {
           />
 
           <div className="mx-3 mb-2 h-px bg-border" />
+
+          {/* Ultra-minimal live AI quota strip (only visible when an active tool has limits) */}
+          <AiQuotaStrip />
 
           {/* Carry-Forward Banner */}
           {selectedDate === todayKey && (

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowUpCircle, Cat, CheckCircle2, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
-import { ALL_BAGIRA_ANIM_POSES, BagiraAnimated } from './BagiraAnimated';
+import { resolveSpriteSrc } from './FloatingPet';
+import type { FloatingPoseName } from '../lib/petEvents';
 import { isDesktopApp, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart, triggerFloatingPet } from '../lib/storage';
 import { FALLBACK_APP_VERSION, checkForUpdates, openExternalUrl, type UpdateInfo } from '../lib/updater';
 import type { AppData, FloatingPetMode, Settings, ThemeDefinition } from '../types';
@@ -120,7 +121,7 @@ export function SettingsView({
 
           {settings.petEnabled && (
             <>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {BAGIRA_STYLES.map((opt) => {
                   const selected = settings.petStyle === opt.id;
                   return (
@@ -129,26 +130,22 @@ export function SettingsView({
                       type="button"
                       onClick={() => onChange({ petStyle: opt.id })}
                       aria-label={`Choose ${opt.label} Bagira style`}
-                      className={`flex flex-col items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1.5 transition ${
+                      className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
                         selected
                           ? 'border-accent bg-accent-soft text-accent'
                           : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
                       }`}
                     >
-                      {opt.id === 'animated' ? (
-                        <BagiraAnimated pose="coding" size={30} />
-                      ) : (
-                        <img
-                          src={opt.src}
-                          alt={opt.label}
-                          draggable={false}
-                          className="h-7 w-7 object-contain"
-                          style={{
-                            imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
-                          }}
-                        />
-                      )}
-                      <span className="text-[10px] font-medium">{opt.label}</span>
+                      <img
+                        src={opt.src}
+                        alt={opt.label}
+                        draggable={false}
+                        className="h-8 w-8 object-contain"
+                        style={{
+                          imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
+                        }}
+                      />
+                      <span className="text-[11px] font-medium">{opt.label}</span>
                     </button>
                   );
                 })}
@@ -159,23 +156,49 @@ export function SettingsView({
                 onClick={() => setShowPoseGallery((v) => !v)}
                 className="w-full rounded-lg border border-border bg-bg px-2 py-1 text-[10.5px] font-medium text-muted transition hover:bg-surface-2 hover:text-text"
               >
-                {showPoseGallery ? 'Hide animated poses' : 'Show all 15 animated poses'}
+                {showPoseGallery ? 'Hide pose gallery' : 'Preview all Bagira poses'}
               </button>
 
               {showPoseGallery && (
-                <div className="grid grid-cols-5 gap-1 rounded-lg border border-border bg-bg p-1.5">
-                  {ALL_BAGIRA_ANIM_POSES.map((item) => (
-                    <button
-                      key={item.pose}
-                      type="button"
-                      onClick={() => triggerFloatingPet(item.label, item.pose, 4000)}
-                      title={`Preview ${item.label}`}
-                      className="flex flex-col items-center justify-center gap-0.5 rounded-md p-1 transition hover:bg-surface-2"
-                    >
-                      <BagiraAnimated pose={item.pose} size={32} />
-                      <span className="text-[8.5px] text-muted">{item.label}</span>
-                    </button>
-                  ))}
+                <div className="grid grid-cols-4 gap-1 rounded-lg border border-border bg-bg p-1.5">
+                  {(
+                    [
+                      ['sit', 'Sit'],
+                      ['loaf', 'Loaf'],
+                      ['sleep', 'Sleep'],
+                      ['watch', 'Typing'],
+                      ['coding', 'Coding'],
+                      ['meeting', 'Teams'],
+                      ['entertainment', 'Browser'],
+                      ['charge', 'Charge'],
+                      ['lowbat', 'Low Bat'],
+                      ['glasses', 'Glasses'],
+                      ['drink', 'Drink'],
+                      ['jump', 'Jump'],
+                    ] as Array<[FloatingPoseName, string]>
+                  ).map(([pose, label]) => {
+                    const src = resolveSpriteSrc(pose, settings.petStyle);
+                    return (
+                      <button
+                        key={pose}
+                        type="button"
+                        onClick={() => triggerFloatingPet(label, pose, 4500)}
+                        title={`Preview ${label}`}
+                        className="flex flex-col items-center justify-center gap-0.5 rounded-md p-1 transition hover:bg-surface-2"
+                      >
+                        <img
+                          src={src}
+                          alt={label}
+                          draggable={false}
+                          className="h-10 w-10 object-contain"
+                          style={{
+                            imageRendering: src.includes('/pixel/') ? 'pixelated' : 'auto',
+                          }}
+                        />
+                        <span className="text-[8.5px] text-muted">{label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 

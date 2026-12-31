@@ -423,6 +423,18 @@ fn find_agy_bin() -> Option<PathBuf> {
             }
         }
     }
+    // Check official Antigravity CLI location (`~/.gemini/bin/agy[.exe]`)
+    if let Some(home) = home_dir() {
+        for rel in [
+            format!(".gemini/bin/{bin_name}"),
+            format!(".local/bin/{bin_name}"),
+        ] {
+            let candidate = home.join(rel);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
     #[cfg(target_os = "windows")]
     if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
         for rel in ["agy\\bin\\agy.exe", "Programs\\antigravity\\bin\\agy.exe"] {
@@ -460,46 +472,66 @@ fn fetch_antigravity() -> Option<ActiveAiQuota> {
 
 pub fn parse_antigravity(value: &Value) -> Vec<QuotaWindow> {
     let mut windows = Vec::new();
-    let buckets = value
-        .get("buckets")
-        .or_else(|| value.get("windows"))
-        .or_else(|| value.pointer("/quota/buckets"))
-        .and_then(Value::as_array);
-    if let Some(list) = buckets {
-        for bucket in list {
-            let key = bucket
-                .get("id")
-                .or_else(|| bucket.get("name"))
-                .or_else(|| bucket.get("window"))
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            let minutes = match key.as_str() {
-                "5h" | "gemini-5h" => 300,
-                "weekly" | "week" | "7d" | "gemini-weekly" => 10_080,
-                _ => continue,
-            };
-            let fraction = bucket
-                .get("remaining_fraction")
-                .or_else(|| bucket.pointer("/remaining/remainingFraction"))
-                .or_else(|| bucket.get("remainingFraction"))
-                .and_then(Value::as_f64);
-            let Some(f) = fraction.filter(|v| v.is_finite() && (0.0..=1.0).contains(v)) else {
-                continue;
-            };
-            let resets_at = bucket
-                .get("reset_time")
-                .or_else(|| bucket.pointer("/remaining/resetTime"))
-                .or_else(|| bucket.get("resetTime"))
-                .and_then(Value::as_str)
-                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-                .map(|t| t.with_timezone(&Utc));
-            if !window_not_reset(resets_at) {
-                continue;
+    let mut bucket_refs: Vec<&Value> = Vec::new();
+
+    // Real `agy usage --json` format: command.data.groups[].buckets[]
+    if let Some(groups) = value
+        .pointer("/command/data/groups")
+        .or_else(|| value.get("groups"))
+        .and_then(Value::as_array)
+    {
+        for group in groups {
+            if let Some(list) = group.get("buckets").and_then(Value::as_array) {
+                bucket_refs.extend(list.iter());
             }
-            let used = ((1.0 - f) * 100.0).round() as u8;
-            windows.push(make_window(None, minutes, used, resets_at));
         }
+    }
+
+    // Fallback flat formats
+    if bucket_refs.is_empty() {
+        if let Some(list) = value
+            .get("buckets")
+            .or_else(|| value.get("windows"))
+            .or_else(|| value.pointer("/quota/buckets"))
+            .and_then(Value::as_array)
+        {
+            bucket_refs.extend(list.iter());
+        }
+    }
+
+    for bucket in bucket_refs {
+        let win_key = bucket
+            .get("window")
+            .or_else(|| bucket.get("id"))
+            .or_else(|| bucket.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let minutes = match win_key.as_str() {
+            "5h" | "gemini-5h" => 300,
+            "weekly" | "week" | "7d" | "gemini-weekly" => 10_080,
+            _ => continue,
+        };
+        let fraction = bucket
+            .get("remaining_fraction")
+            .or_else(|| bucket.pointer("/remaining/remainingFraction"))
+            .or_else(|| bucket.get("remainingFraction"))
+            .and_then(Value::as_f64);
+        let Some(f) = fraction.filter(|v| v.is_finite() && (0.0..=1.0).contains(v)) else {
+            continue;
+        };
+        let resets_at = bucket
+            .get("reset_time")
+            .or_else(|| bucket.pointer("/remaining/resetTime"))
+            .or_else(|| bucket.get("resetTime"))
+            .and_then(Value::as_str)
+            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+            .map(|t| t.with_timezone(&Utc));
+        if !window_not_reset(resets_at) {
+            continue;
+        }
+        let used = ((1.0 - f) * 100.0).round() as u8;
+        windows.push(make_window(None, minutes, used, resets_at));
     }
     windows.sort_unstable_by_key(|w| w.minutes);
     windows
@@ -719,7 +751,17 @@ pub fn fetch_active_quotas(force: bool) -> Vec<ActiveAiQuota> {
             items.push(q);
         }
     }
-    if has_any(&procs, &["antigravity.exe", "antigravity", "agy.exe", "agy"]) {
+    if has_any(
+        &procs,
+        &[
+            "antigravity.exe",
+            "antigravity ide.exe",
+            "antigravity ide",
+            "antigravity",
+            "agy.exe",
+            "agy",
+        ],
+    ) {
         if let Some(q) = fetch_antigravity() {
             items.push(q);
         }
@@ -822,5 +864,30 @@ mod tests {
             "five_hour": { "utilization": 99.0, "resets_at": "2020-01-01T00:00:00Z" }
         });
         assert!(parse_claude(&expired).is_empty());
+    }
+
+    #[test]
+    fn parses_real_antigravity_cli_json_shape() {
+        let json = serde_json::json!({
+            "status": "SUCCESS",
+            "command": {
+                "name": "usage",
+                "data": {
+                    "groups": [{
+                        "name": "Gemini Models",
+                        "buckets": [
+                            { "id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.26911503, "reset_time": "2099-01-07T00:00:00Z" },
+                            { "id": "gemini-5h", "window": "5h", "remaining_fraction": 0.6787769, "reset_time": "2099-01-01T05:00:00Z" }
+                        ]
+                    }]
+                }
+            }
+        });
+        let w = parse_antigravity(&json);
+        assert_eq!(w.len(), 2);
+        assert_eq!(w[0].title, "5 h");
+        assert_eq!(w[0].left_percent, 68);
+        assert_eq!(w[1].title, "7 d");
+        assert_eq!(w[1].left_percent, 27);
     }
 }

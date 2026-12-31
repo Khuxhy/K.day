@@ -22,7 +22,7 @@ export interface DayMeta {
   sticker?: string;
 }
 
-export type PetStyle = 'pixel' | 'chibi' | 'animated';
+export type PetStyle = 'pixel' | 'chibi';
 export type FloatingPetMode = 'events' | 'always' | 'off';
 
 export interface PetPosition {

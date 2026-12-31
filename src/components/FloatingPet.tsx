@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { BagiraAnimated, type BagiraAnimPose } from './BagiraAnimated';
 import type { AppData, FloatingPetMode, PetStyle } from '../types';
+import type { FloatingPoseName } from '../lib/petEvents';
 
 type ActiveCategory = 'coding' | 'meeting' | 'entertainment' | 'idle';
 
@@ -26,7 +26,7 @@ interface ActiveAppPayload {
   category?: ActiveCategory;
 }
 
-const VALID_POSES = new Set<BagiraAnimPose>([
+const VALID_POSES = new Set<FloatingPoseName>([
   'sit',
   'loaf',
   'sleep',
@@ -44,34 +44,76 @@ const VALID_POSES = new Set<BagiraAnimPose>([
   'snack',
 ]);
 
-const PNG_SUPPORTED_CHIBI = new Set<BagiraAnimPose>([
+const PIXEL_POSES = new Set<string>([
   'sit',
   'loaf',
   'sleep',
+  'walk1',
+  'walk2',
+  'jump',
+  'stretch',
+  'coding',
+  'meeting',
+  'entertainment',
+  'charge',
+  'lowbat',
+  'glasses',
+]);
+
+const CHIBI_POSES = new Set<string>([
+  'sit',
+  'loaf',
+  'sleep',
+  'walk1',
+  'walk2',
   'jump',
   'stretch',
   'drink',
   'watch',
 ]);
 
-const PNG_SUPPORTED_PIXEL = new Set<BagiraAnimPose>(['sit', 'loaf', 'sleep', 'jump', 'stretch']);
-
-function normalizePose(raw?: string): BagiraAnimPose {
-  return raw && VALID_POSES.has(raw as BagiraAnimPose) ? (raw as BagiraAnimPose) : 'sit';
+export function resolveSpriteSrc(pose: FloatingPoseName, style: PetStyle): string {
+  // Always use the exact matching crisp sprite when available in the chosen style,
+  // then fall back to the matching pose in the other style, then closest base pose.
+  if (style === 'pixel') {
+    if (PIXEL_POSES.has(pose)) return `/bagira/pixel/${pose}.png`;
+    if (pose === 'drink' || pose === 'watch') return `/bagira/chibi/${pose}.png`;
+    if (pose === 'celebrate') return '/bagira/pixel/jump.png';
+    if (pose === 'snack') return '/bagira/pixel/sit.png';
+    return '/bagira/pixel/sit.png';
+  }
+  if (CHIBI_POSES.has(pose)) return `/bagira/chibi/${pose}.png`;
+  if (PIXEL_POSES.has(pose)) return `/bagira/pixel/${pose}.png`;
+  if (pose === 'celebrate') return '/bagira/chibi/jump.png';
+  if (pose === 'snack') return '/bagira/chibi/sit.png';
+  return '/bagira/chibi/sit.png';
 }
 
-function categoryToPose(cat: ActiveCategory): BagiraAnimPose {
+function normalizePose(raw?: string): FloatingPoseName {
+  return raw && VALID_POSES.has(raw as FloatingPoseName) ? (raw as FloatingPoseName) : 'sit';
+}
+
+function categoryToPose(cat: ActiveCategory): FloatingPoseName {
   if (cat === 'coding') return 'coding';
   if (cat === 'meeting') return 'meeting';
   if (cat === 'entertainment') return 'entertainment';
   return 'sit';
 }
 
+function poseAccentBadge(pose: FloatingPoseName): string | null {
+  if (pose === 'celebrate') return '✨';
+  if (pose === 'snack') return '🐟';
+  if (pose === 'drink') return '💧';
+  if (pose === 'charge') return '⚡';
+  if (pose === 'sleep') return 'zZ';
+  return null;
+}
+
 export function FloatingPet() {
-  const [style, setStyle] = useState<PetStyle>('animated');
+  const [style, setStyle] = useState<PetStyle>('pixel');
   const [mode, setMode] = useState<FloatingPetMode>('events');
-  const [basePose, setBasePose] = useState<BagiraAnimPose>('sit');
-  const [eventPose, setEventPose] = useState<BagiraAnimPose | null>(null);
+  const [basePose, setBasePose] = useState<FloatingPoseName>('sit');
+  const [eventPose, setEventPose] = useState<FloatingPoseName | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
 
@@ -94,12 +136,11 @@ export function FloatingPet() {
     }
   };
 
-  // Load initial settings once
   useEffect(() => {
     invoke<Partial<AppData>>('load_data')
       .then((data) => {
         const s = data.settings;
-        if (s?.petStyle === 'pixel' || s?.petStyle === 'chibi' || s?.petStyle === 'animated') {
+        if (s?.petStyle === 'pixel' || s?.petStyle === 'chibi') {
           setStyle(s.petStyle);
         }
         if (
@@ -118,7 +159,6 @@ export function FloatingPet() {
       });
   }, []);
 
-  // Listen to backend events, settings, and active foreground app (Windows & macOS)
   useEffect(() => {
     let unlistenEvent: (() => void) | undefined;
     let unlistenSettings: (() => void) | undefined;
@@ -127,7 +167,7 @@ export function FloatingPet() {
     listen<PetEventPayload>('kday://pet-event', (event) => {
       const p = event.payload ?? {};
       clearTimers();
-      if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'animated') setStyle(p.style);
+      if (p.style === 'pixel' || p.style === 'chibi') setStyle(p.style);
       if (p.mode === 'events' || p.mode === 'always' || p.mode === 'off') setMode(p.mode);
       setEventPose(normalizePose(p.pose));
       setMessage(p.message ? p.message.trim() : null);
@@ -151,7 +191,7 @@ export function FloatingPet() {
 
     listen<PetSettingsPayload>('kday://pet-settings', (event) => {
       const p = event.payload ?? {};
-      if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'animated') setStyle(p.style);
+      if (p.style === 'pixel' || p.style === 'chibi') setStyle(p.style);
       if (p.mode === 'events' || p.mode === 'always' || p.mode === 'off') {
         setMode(p.mode);
         if (p.petEnabled && p.mode === 'always') {
@@ -221,10 +261,13 @@ export function FloatingPet() {
   };
 
   const activePose = eventPose ?? basePose;
-  const useAnimatedSvg =
-    style === 'animated' ||
-    (style === 'chibi' && !PNG_SUPPORTED_CHIBI.has(activePose)) ||
-    (style === 'pixel' && !PNG_SUPPORTED_PIXEL.has(activePose));
+  const spriteSrc = resolveSpriteSrc(activePose, style);
+  const isPixelArt = spriteSrc.includes('/pixel/');
+  const accent = poseAccentBadge(activePose);
+  const animClass =
+    activePose === 'celebrate' || activePose === 'jump'
+      ? 'bagira-bounce'
+      : 'bagira-breathe';
 
   return (
     <div className="flex h-full w-full items-end justify-end bg-transparent p-2 select-none">
@@ -246,23 +289,28 @@ export function FloatingPet() {
           onPointerUp={handlePointerUp}
           aria-label="Bagira — click to open k.day or drag to move"
           title="Click to open k.day · Drag to move"
-          className="relative flex h-14 w-16 shrink-0 cursor-grab items-end justify-center bg-transparent p-0 outline-none active:cursor-grabbing"
+          className="relative flex h-16 w-16 shrink-0 cursor-grab items-end justify-center bg-transparent p-0 outline-none active:cursor-grabbing"
         >
-          {useAnimatedSvg ? (
-            <BagiraAnimated pose={activePose} size={56} />
-          ) : (
-            <img
-              src={`/bagira/${style}/${activePose}.png`}
-              alt={`Bagira (${activePose})`}
-              draggable={false}
-              className="bagira-breathe h-14 w-14 object-contain object-bottom"
-              style={{
-                imageRendering: style === 'pixel' ? 'pixelated' : 'auto',
-                filter:
-                  'drop-shadow(0 0 1px rgba(255,255,255,0.22)) drop-shadow(0 3px 6px rgba(0,0,0,0.35))',
-              }}
-            />
+          {accent && (
+            <span
+              className={`pointer-events-none absolute -top-0.5 right-0 text-[11px] font-semibold leading-none ${
+                accent === 'zZ' ? 'bagira-zzz text-muted' : 'bagira-float-mini'
+              }`}
+            >
+              {accent}
+            </span>
           )}
+          <img
+            src={spriteSrc}
+            alt={`Bagira (${activePose})`}
+            draggable={false}
+            className={`${animClass} h-16 w-16 object-contain object-bottom`}
+            style={{
+              imageRendering: isPixelArt ? 'pixelated' : 'auto',
+              filter:
+                'drop-shadow(0 0 1px rgba(255,255,255,0.2)) drop-shadow(0 3px 6px rgba(0,0,0,0.38))',
+            }}
+          />
         </button>
       </div>
     </div>
