@@ -4,14 +4,15 @@ mod store;
 #[cfg(not(mobile))]
 mod tray_icon;
 
-use store::AppData;
-use tauri::AppHandle;
+use store::{AppData, AppState};
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager, State};
 
 #[cfg(not(mobile))]
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, Manager, WindowEvent,
+    Emitter, WindowEvent,
 };
 #[cfg(not(mobile))]
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -19,13 +20,17 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_positioner::{Position, WindowExt};
 
 #[tauri::command]
-fn load_data(app: AppHandle) -> AppData {
-    store::read_data(&app)
+fn load_data(state: State<'_, AppState>) -> AppData {
+    state.data.lock().map(|d| d.clone()).unwrap_or_default()
 }
 
 #[tauri::command]
-fn save_data(app: AppHandle, data: AppData) -> Result<(), String> {
-    store::write_data(&app, &data)
+fn save_data(app: AppHandle, state: State<'_, AppState>, data: AppData) -> Result<(), String> {
+    store::write_data(&app, &data)?;
+    if let Ok(mut cached) = state.data.lock() {
+        *cached = data;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -123,6 +128,11 @@ pub fn run() {
             update_tray_progress
         ])
         .setup(|#[allow(unused_variables)] app| {
+            let initial_data = store::read_data(app.handle());
+            app.manage(AppState {
+                data: Mutex::new(initial_data.clone()),
+            });
+
             #[cfg(not(mobile))]
             {
                 // Hide Dock icon on macOS so k.day lives purely in the menu bar
@@ -170,10 +180,9 @@ pub fn run() {
                 }
 
                 // Register default global quick-add shortcut (ignore error if already bound)
-                let data = store::read_data(app.handle());
                 let _ = app
                     .global_shortcut()
-                    .register(data.settings.global_shortcut.as_str());
+                    .register(initial_data.settings.global_shortcut.as_str());
 
                 // Start background notification scheduler
                 scheduler::start_scheduler(app.handle().clone());

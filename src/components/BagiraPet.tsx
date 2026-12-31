@@ -10,6 +10,7 @@ type BagiraPose = 'sit' | 'walk1' | 'walk2' | 'jump' | 'stretch' | 'loaf' | 'sle
 type BagiraAction = 'sit' | 'walk' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'munch';
 
 const ALL_POSES: BagiraPose[] = ['sit', 'walk1', 'walk2', 'jump', 'stretch', 'loaf', 'sleep'];
+const preloadedStyles = new Set<PetStyle>();
 
 interface BagiraPetProps {
   /** Which Bagira artwork style to display (pixel or chibi) */
@@ -139,22 +140,36 @@ export function BagiraPet({
   const prevCheckPulseRef = useRef(checkPulse);
   const prevAllDonePulseRef = useRef(allDonePulse);
 
-  // Preload all 7 real animation frames so pose changes are instant & flicker-free
+  // Preload active style sprites once per session so toggling Settings doesn't re-allocate Image objects
   useEffect(() => {
+    if (preloadedStyles.has(style)) return;
+    preloadedStyles.add(style);
     ALL_POSES.forEach((p) => {
       const img = new Image();
       img.src = `/bagira/${style}/${p}.png`;
     });
   }, [style]);
 
+  // Track window/tab visibility to pause loops when hidden (tray / backgrounded on Android)
+  const [isPageVisible, setIsPageVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState === 'visible',
+  );
+  useEffect(() => {
+    const onVisibility = () => {
+      setIsPageVisible(document.visibilityState === 'visible');
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   // Real alternating leg-stepping walk cycle (walk1 ↔ walk2)
   useEffect(() => {
-    if (action !== 'walk' && action !== 'munch') return;
+    if (!isPageVisible || (action !== 'walk' && action !== 'munch')) return;
     const id = window.setInterval(() => {
       setWalkFrame((prev) => (prev === 'walk1' ? 'walk2' : 'walk1'));
     }, action === 'munch' ? 200 : 175);
     return () => window.clearInterval(id);
-  }, [action]);
+  }, [action, isPageVisible]);
 
   const cancelMotion = () => {
     if (rafRef.current !== null) {
@@ -249,9 +264,16 @@ export function BagiraPet({
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
-  // Autonomous realistic cat behavior cycle
+  // Autonomous realistic cat behavior cycle (paused when window is hidden/backgrounded)
   useEffect(() => {
     mountedRef.current = true;
+    if (!isPageVisible) {
+      cancelMotion();
+      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+      return () => {
+        mountedRef.current = false;
+      };
+    }
 
     const scheduleNext = (delayMs: number) => {
       if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
@@ -313,7 +335,7 @@ export function BagiraPet({
       if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEmptyDay, hasLeftovers]);
+  }, [isEmptyDay, hasLeftovers, isPageVisible]);
 
   // Drop falling treats whenever a task is completed
   const dropTreats = (count: number, line: string, duration = 2600) => {

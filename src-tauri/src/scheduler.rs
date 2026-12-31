@@ -1,8 +1,8 @@
-use crate::store;
+use crate::store::AppState;
 use chrono::Local;
 use std::collections::HashSet;
 use std::time::Duration;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 /// Spawns a lightweight background loop that fires:
@@ -24,7 +24,12 @@ pub fn start_scheduler(app: AppHandle) {
                 last_date = date_key.clone();
             }
 
-            let data = store::read_data(&app);
+            let data = app
+                .state::<AppState>()
+                .data
+                .lock()
+                .map(|d| d.clone())
+                .unwrap_or_default();
             let today_open: Vec<_> = data
                 .tasks
                 .iter()
