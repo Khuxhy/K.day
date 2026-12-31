@@ -244,11 +244,12 @@ export async function syncFloatingPet(
   mode: 'events' | 'always' | 'off',
   petEnabled: boolean,
   petStyle: 'pixel' | 'chibi' | 'buffer',
+  durationSec = 4,
 ): Promise<void> {
   if (!isDesktopApp()) return;
   try {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('sync_floating_pet', { mode, petEnabled, petStyle });
+    await invoke('sync_floating_pet', { mode, petEnabled, petStyle, durationSec });
   } catch {
     // Non-fatal
   }

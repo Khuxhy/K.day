@@ -1,14 +1,14 @@
 //! Pure-Rust BGRA pixel-buffer mascot renderer for Bagira (inspired by Muelle's `apps/dock/src/mascot/art.rs`).
 //!
-//! Grid dimensions: 36 × 26 = **936 grid cells** (exceeding 700+ cells) with zero PNG assets.
-//! Follows pixel-art-sprites principles: hard crisp edges, hue-shifted limited palette,
-//! strong silhouette readability, true 3/4 side views, and multi-frame procedural animations.
+//! Grid dimensions: 36 × 28 = **1,008 grid cells** (exceeding 700+ cells) with zero PNG assets.
+//! Warm charcoal-espresso palette, fluffy Persian silhouettes, true side views (loaf, sleep,
+//! coding, entertainment, lowbat, jump, stretch), and real 2-frame procedural animation.
 
 use serde::Serialize;
 
 pub const GRID_W: usize = 36;
-pub const GRID_H: usize = 26;
-pub const GRID_CELLS: usize = GRID_W * GRID_H; // 936 cells (> 700)
+pub const GRID_H: usize = 28;
+pub const GRID_CELLS: usize = GRID_W * GRID_H; // 1,008 cells (> 700)
 
 /// Raw BGRA pixel buffer matching Muelle's `IconImage { width, height, bgra }`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,41 +84,41 @@ pub struct RenderedPetFrame {
     pub rgba: Vec<u8>,
 }
 
-/// Hue-shifted limited palette for Bagira (fluffy black Persian cat with warm amber eyes).
-/// Crisp contrast on both dark and light UI themes.
+/// Warm charcoal-espresso palette closely matched to the original `public/bagira/pixel/*.png` sprites!
 #[inline]
 fn palette_rgb(cell: u8) -> Option<[u8; 3]> {
     Some(match cell {
-        // Bagira's warm espresso-charcoal Persian fur ramp (hue-shifted cool-dark -> warm-rim)
-        b'k' => [20, 16, 22],    // Deep ink outline
-        b'd' => [38, 34, 44],    // Shadow fur
-        b'b' => [52, 48, 60],    // Primary charcoal fur
-        b'm' => [70, 66, 80],    // Mid fluffy tuft
-        b'c' => [88, 84, 100],   // Soft chest/cheek fur
-        b'h' => [128, 124, 146], // Glossy forehead/ear rim highlight
-        b'n' => [212, 138, 152], // Dusty rose inner ears & nose
-        b'p' => [244, 148, 168], // Soft blush cheeks / heart
-        b'M' => [228, 92, 106],  // Happy open mouth interior
+        // Warm espresso-charcoal Persian fur ramp (matches original PNGs!)
+        b'k' => [34, 24, 22],    // Warm espresso outline
+        b'd' => [44, 41, 40],    // Deep warm shadow fur
+        b'b' => [56, 54, 52],    // Primary charcoal Persian fur
+        b'm' => [72, 68, 65],    // Soft mid fluff highlight
+        b'c' => [84, 78, 73],    // Cozy chest/cheek tuft
+        b'h' => [122, 98, 86],   // Subtle warm sunlit fur rim
+        b'n' => [138, 96, 80],   // Warm dusty-amber inner ear & nose (exact match to orig!)
+        b'p' => [198, 130, 128], // Soft muted blush / heart
+        b'M' => [186, 88, 90],   // Subtle happy open mouth
 
-        // Signature amber-orange Persian eyes
-        b'e' => [245, 158, 11],  // Amber iris
-        b'E' => [251, 191, 36],  // Bright gold iris highlight
-        b'w' => [255, 251, 240], // Crisp eye sparkle / shine
-        b'q' => [18, 16, 22],    // Pupil / dark mouth
+        // Warm amber Persian eyes (matched to original PNGs!)
+        b'e' => [186, 128, 84],  // Warm honey-amber iris
+        b'E' => [234, 174, 102], // Brighter amber iris gleam
+        b'w' => [255, 248, 232], // Tiny warm white eye sparkle
+        b'q' => [26, 22, 20],    // Crisp dark pupil / mouth
 
         // Crisp prop palette
-        b'z' => [226, 232, 240], // Light metal / laptop lid / zZ
-        b's' => [148, 163, 184], // Slate frame / battery outline
-        b'u' => [56, 189, 248],  // Sky blue (headset, water, screen)
-        b'U' => [2, 132, 199],   // Deeper blue (headset cup, water shade)
-        b'a' => [186, 230, 253], // Pale cyan (blue-light glasses, bubbles)
-        b'g' => [74, 222, 128],  // Live green (mic LED, code cursor)
-        b'r' => [239, 68, 68],   // Popcorn stripe / low battery
-        b'y' => [250, 204, 21],  // Golden bolt / stars / butter popcorn
-        b'Y' => [254, 240, 138], // Pale yellow glow
-        b'o' => [251, 146, 60],  // Orange fish treat
-        b'O' => [234, 88, 12],   // Fish tail shade
-        b't' => [192, 132, 252], // Purple movie sparkle
+        b'z' => [226, 232, 240], // Light silver / laptop / zZ
+        b's' => [134, 146, 164], // Slate bezel / battery rim
+        b'S' => [96, 108, 124],  // Deep slate laptop base
+        b'u' => [68, 176, 238],  // Sky blue (headset, water, screen)
+        b'U' => [36, 124, 184],  // Deep blue (headset cup, water shade)
+        b'a' => [186, 228, 248], // Soft cyan (glasses lens, bubbles)
+        b'g' => [82, 214, 132],  // Live green (mic LED, code cursor)
+        b'r' => [226, 72, 72],   // Popcorn stripe / low battery
+        b'y' => [246, 200, 62],  // Golden lightning / star / popcorn
+        b'Y' => [255, 240, 164], // Pale butter glow
+        b'o' => [238, 146, 68],  // Orange fish treat
+        b'O' => [206, 104, 38],  // Fish shade
+        b't' => [192, 138, 244], // Soft purple sparkle
         _ => return None,
     })
 }
@@ -221,7 +221,7 @@ fn stamp(grid: &mut [[u8; GRID_W]; GRID_H], ox: isize, oy: isize, rows: &[&str])
     }
 }
 
-/// Automatically draws a crisp 1-pixel warm ink outline (`k`) around all opaque silhouette cells.
+/// Draws a crisp 1-pixel warm espresso outline (`k`) around all opaque silhouette cells.
 fn apply_outline(grid: &mut [[u8; GRID_W]; GRID_H]) {
     let snap = *grid;
     for y in 0..GRID_H {
@@ -240,110 +240,136 @@ fn apply_outline(grid: &mut [[u8; GRID_W]; GRID_H]) {
     }
 }
 
-/// Draws Bagira's signature front/3-quarter sitting Persian silhouette centered at (cx, cy).
+/// Front/3-quarter sitting Persian silhouette matching `public/bagira/pixel/sit.png`.
 fn draw_front_cat(
     grid: &mut [[u8; GRID_W]; GRID_H],
     cx: isize,
     base_y: isize,
-    tail_up: bool,
+    tail_flick: bool,
     step_paw: bool,
 ) {
-    // Fluffy curled tail behind right hip
-    let tail_dy = if tail_up { -1 } else { 0 };
-    fill_ellipse(grid, (cx + 9) as f32, (base_y - 4 + tail_dy) as f32, 3.0, 2.2, b'd');
-    fill_ellipse(grid, (cx + 11) as f32, (base_y - 7 + tail_dy) as f32, 2.2, 3.5, b'b');
-    plot(grid, cx + 11, base_y - 9 + tail_dy, b'm');
+    // Plush curled tail tucked on the right hip
+    let td = if tail_flick { -1 } else { 0 };
+    fill_ellipse(grid, (cx + 8) as f32, (base_y - 3) as f32, 3.6, 2.5, b'd');
+    fill_ellipse(grid, (cx + 10) as f32, (base_y - 6 + td) as f32, 2.4, 3.8, b'b');
+    plot(grid, cx + 10, base_y - 9 + td, b'h');
 
-    // Plump Persian body & chest fluff
-    fill_ellipse(grid, cx as f32, (base_y - 6) as f32, 8.2, 6.2, b'b');
-    fill_ellipse(grid, cx as f32, (base_y - 5) as f32, 5.4, 4.2, b'c');
-    fill_ellipse(grid, cx as f32, (base_y - 3) as f32, 4.2, 2.2, b'm');
+    // Plump sitting pear-shaped Persian body
+    fill_ellipse(grid, cx as f32, (base_y - 6) as f32, 8.6, 6.4, b'd');
+    fill_ellipse(grid, cx as f32, (base_y - 6) as f32, 7.6, 5.4, b'b');
+    fill_ellipse(grid, cx as f32, (base_y - 4) as f32, 4.6, 3.2, b'm');
+    // Subtle belly shadow crease
+    fill_rect(grid, cx - 1, base_y - 10, 2, 1, b'd');
 
-    // Big fluffy Persian head
-    fill_ellipse(grid, cx as f32, (base_y - 14) as f32, 8.4, 6.3, b'b');
-    // Side cheek fluff tufts
-    fill_rect(grid, cx - 9, base_y - 13, 2, 3, b'b');
-    fill_rect(grid, cx + 8, base_y - 13, 2, 3, b'b');
-    fill_rect(grid, cx - 8, base_y - 15, 1, 2, b'm');
-    fill_rect(grid, cx + 8, base_y - 15, 1, 2, b'm');
-    // Subtle cheek/forehead shading + specular rim
-    fill_ellipse(grid, cx as f32, (base_y - 12) as f32, 6.0, 3.6, b'm');
-    fill_rect(grid, cx - 3, base_y - 19, 4, 1, b'h');
-    plot(grid, cx - 4, base_y - 18, b'h');
+    // Big fluffy round Persian head
+    fill_ellipse(grid, cx as f32, (base_y - 14) as f32, 8.8, 6.2, b'b');
+    fill_rect(grid, cx - 9, base_y - 14, 2, 3, b'b');
+    fill_rect(grid, cx + 8, base_y - 14, 2, 3, b'b');
+    // Soft cheek fluff & subtle warm crown rim (no harsh stripe!)
+    fill_ellipse(grid, cx as f32, (base_y - 12) as f32, 6.2, 3.6, b'm');
+    plot(grid, cx - 2, base_y - 20, b'h');
+    plot(grid, cx + 2, base_y - 20, b'h');
 
-    // Pointed fluffy ears + dusty-rose inner ears
-    stamp(
-        grid,
-        cx - 7,
-        base_y - 22,
-        &[
-            ".b...",
-            "bnb..",
-            "bnnm.",
-            "bnnbb",
-        ],
-    );
-    stamp(
-        grid,
-        cx + 3,
-        base_y - 22,
-        &[
-            "...b.",
-            "..bnb",
-            ".mnnb",
-            "bbnnb",
-        ],
-    );
+    // Cute rounded Persian ears with warm dusty-amber insides
+    stamp(grid, cx - 7, base_y - 22, &[".b..", "bnb.", "bnnm", "bnnb"]);
+    stamp(grid, cx + 4, base_y - 22, &["..b.", ".bnb", "mnnb", "bnnb"]);
 
-    // Front paws
-    let lp_y = if step_paw { base_y - 2 } else { base_y - 1 };
+    // Little front paws
+    let lp_y = if step_paw { base_y - 3 } else { base_y - 1 };
     fill_rect(grid, cx - 5, lp_y - 1, 3, 2, b'b');
-    fill_rect(grid, cx + 2, base_y - 2, 3, 2, b'b');
-    plot(grid, cx - 4, lp_y, b'm');
-    plot(grid, cx + 3, base_y - 1, b'm');
+    fill_rect(grid, cx + 3, base_y - 2, 3, 2, b'b');
+    plot(grid, cx - 4, lp_y, b'd');
+    plot(grid, cx + 4, base_y - 1, b'd');
 
     apply_outline(grid);
 }
 
-/// Draws Bagira's true 3/4 SIDE VIEW silhouette facing right (loaf / coding / entertainment / lowbat / sleep).
-fn draw_side_cat(
+/// Cozy plump loaf silhouette matching `public/bagira/pixel/loaf.png` & `sleep.png`.
+fn draw_loaf_cat(
     grid: &mut [[u8; GRID_W]; GRID_H],
     cx: isize,
     base_y: isize,
-    low_curl: bool,
+    sleep_curl: bool,
     tail_flick: bool,
 ) {
-    // High fluffy side tail
+    // Soft tail tucked behind left/bottom
     let td = if tail_flick { 1 } else { 0 };
-    if low_curl {
-        fill_ellipse(grid, (cx - 10) as f32, (base_y - 2) as f32, 4.0, 2.0, b'd');
-        fill_rect(grid, cx - 12, base_y - 4 + td, 3, 2, b'b');
-    } else {
-        fill_ellipse(grid, (cx - 10) as f32, (base_y - 6) as f32, 2.6, 4.5, b'd');
-        fill_ellipse(grid, (cx - 11 + td) as f32, (base_y - 11) as f32, 2.4, 3.6, b'b');
-        plot(grid, cx - 11 + td, base_y - 14, b'm');
-    }
+    fill_ellipse(grid, (cx - 9) as f32, (base_y - 3 + td) as f32, 3.5, 2.5, b'd');
+    plot(grid, cx - 10, base_y - 5 + td, b'h');
 
-    // Long cozy rounded side body
-    let body_h: f32 = if low_curl { 4.2 } else { 5.4 };
-    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_h, 8.8, body_h, b'b');
-    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_h + 1.0, 6.8, body_h * 0.65, b'm');
-    fill_rect(grid, cx - 6, base_y - (body_h as isize * 2) + 1, 5, 1, b'h');
+    // Plump tall rounded body (matches original loaf.png height-to-width ratio!)
+    let body_ry = if sleep_curl { 5.4 } else { 6.2 };
+    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_ry, 9.2, body_ry, b'd');
+    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_ry, 8.2, body_ry - 0.8, b'b');
+    fill_ellipse(grid, (cx - 2) as f32, base_y as f32 - body_ry + 1.0, 6.0, body_ry * 0.55, b'm');
+    // Subtle warm sunlit back dots (just like original PNGs!)
+    plot(grid, cx - 5, base_y - (body_ry as isize * 2) + 1, b'h');
+    plot(grid, cx - 2, base_y - (body_ry as isize * 2), b'h');
 
-    // Head forward-right (3/4 profile!)
-    let head_y = if low_curl { base_y - 7 } else { base_y - 10 };
-    fill_ellipse(grid, (cx + 5) as f32, head_y as f32, 6.8, 5.4, b'b');
-    fill_ellipse(grid, (cx + 5) as f32, (head_y + 1) as f32, 4.8, 3.5, b'm');
-    fill_rect(grid, cx + 3, head_y - 5, 3, 1, b'h');
+    // Plump tucked Persian head slightly right of center
+    let hx = cx + 4;
+    let hy = if sleep_curl { base_y - 7 } else { base_y - 10 };
+    fill_ellipse(grid, hx as f32, hy as f32, 6.8, 5.4, b'b');
+    fill_ellipse(grid, hx as f32, (hy + 1) as f32, 4.8, 3.4, b'm');
+    // Ears
+    stamp(grid, hx - 6, hy - 7, &[".b..", "bnb.", "bnnb"]);
+    stamp(grid, hx + 2, hy - 7, &["..b.", ".bnb", "bnnb"]);
 
-    // Side-profile ears
-    stamp(grid, cx, head_y - 7, &[".b..", "bnb.", "bnnb"]);
-    stamp(grid, cx + 7, head_y - 7, &["..b.", ".bnb", "bnnb"]);
+    // Tucked paws at base
+    fill_rect(grid, cx + 1, base_y - 2, 3, 2, b'd');
+    fill_rect(grid, cx + 6, base_y - 2, 3, 2, b'd');
 
-    // Tucked paws
-    fill_rect(grid, cx + 2, base_y - 2, 3, 2, b'b');
-    fill_rect(grid, cx + 7, base_y - 2, 3, 2, b'b');
+    apply_outline(grid);
+}
 
+/// Real mid-air leaping silhouette matching `public/bagira/pixel/jump.png`.
+fn draw_jump_cat(grid: &mut [[u8; GRID_W]; GRID_H], cx: isize, base_y: isize, frame_up: bool) {
+    let by = if frame_up { base_y - 2 } else { base_y };
+    // Streaming fluffy tail out behind left
+    fill_ellipse(grid, (cx - 10) as f32, (by - 9) as f32, 3.8, 2.2, b'b');
+    plot(grid, cx - 12, by - 10, b'h');
+    // Back legs pushed backward
+    fill_rect(grid, cx - 8, by - 3, 3, 3, b'd');
+    fill_rect(grid, cx - 5, by - 2, 2, 3, b'b');
+    // Torso angled slightly upward
+    fill_ellipse(grid, cx as f32, (by - 7) as f32, 7.6, 4.8, b'b');
+    fill_ellipse(grid, cx as f32, (by - 6) as f32, 5.5, 3.2, b'm');
+    plot(grid, cx - 3, by - 11, b'h');
+    // Front paws reaching forward-right
+    fill_rect(grid, cx + 5, by - 4, 3, 2, b'b');
+    fill_rect(grid, cx + 8, by - 6, 3, 2, b'b');
+    // Head tucked forward-right
+    let hx = cx + 6;
+    let hy = by - 11;
+    fill_ellipse(grid, hx as f32, hy as f32, 5.8, 4.8, b'b');
+    fill_ellipse(grid, hx as f32, (hy + 1) as f32, 4.0, 3.0, b'm');
+    stamp(grid, hx - 5, hy - 6, &[".b..", "bnb.", "bnnb"]);
+    stamp(grid, hx + 1, hy - 6, &["..b.", ".bnb", "bnnb"]);
+    apply_outline(grid);
+}
+
+/// Real play-bow stretch silhouette matching `public/bagira/pixel/stretch.png`.
+fn draw_stretch_cat(grid: &mut [[u8; GRID_W]; GRID_H], cx: isize, base_y: isize, tail_flick: bool) {
+    let tx = if tail_flick { 1 } else { 0 };
+    // Tall upright curved tail on the left
+    fill_ellipse(grid, (cx - 10 + tx) as f32, (base_y - 12) as f32, 2.3, 4.8, b'b');
+    fill_ellipse(grid, (cx - 9) as f32, (base_y - 7) as f32, 2.4, 3.0, b'd');
+    plot(grid, cx - 10 + tx, base_y - 16, b'h');
+    // Raised rump on left sloping down to low chest
+    fill_ellipse(grid, (cx - 5) as f32, (base_y - 7) as f32, 5.2, 5.2, b'b');
+    fill_ellipse(grid, cx as f32, (base_y - 5) as f32, 5.4, 3.8, b'b');
+    fill_ellipse(grid, (cx - 4) as f32, (base_y - 6) as f32, 3.4, 3.0, b'm');
+    // Hind legs planted firmly
+    fill_rect(grid, cx - 8, base_y - 3, 3, 3, b'd');
+    // Outstretched front paws forward on the ground
+    fill_rect(grid, cx + 4, base_y - 2, 8, 2, b'b');
+    // Low playful head resting near paws
+    let hx = cx + 6;
+    let hy = base_y - 7;
+    fill_ellipse(grid, hx as f32, hy as f32, 5.8, 4.6, b'b');
+    fill_ellipse(grid, hx as f32, (hy + 1) as f32, 4.0, 2.8, b'm');
+    stamp(grid, hx - 5, hy - 6, &[".b..", "bnb.", "bnnb"]);
+    stamp(grid, hx + 1, hy - 6, &["..b.", ".bnb", "bnnb"]);
     apply_outline(grid);
 }
 
@@ -362,16 +388,12 @@ fn draw_face(grid: &mut [[u8; GRID_W]; GRID_H], lx: isize, rx: isize, ey: isize,
     let mid = (lx + rx) / 2;
     match face {
         Face::Neutral => {
-            // Big expressive glowing amber Persian eyes + crisp white sparkle
             for ex in [lx, rx] {
                 fill_rect(grid, ex - 1, ey - 1, 3, 3, b'e');
                 fill_rect(grid, ex, ey, 2, 2, b'q');
                 plot(grid, ex - 1, ey - 1, b'E');
                 plot(grid, ex, ey - 1, b'w');
             }
-            // Rosy cheeks + tiny pink nose + crisp ω mouth
-            plot(grid, lx - 2, ey + 2, b'p');
-            plot(grid, rx + 2, ey + 2, b'p');
             plot(grid, mid, ey + 2, b'n');
             plot(grid, mid - 1, ey + 3, b'q');
             plot(grid, mid + 1, ey + 3, b'q');
@@ -379,8 +401,6 @@ fn draw_face(grid: &mut [[u8; GRID_W]; GRID_H], lx: isize, rx: isize, ey: isize,
         Face::Blink => {
             fill_rect(grid, lx - 1, ey, 3, 1, b'e');
             fill_rect(grid, rx - 1, ey, 3, 1, b'e');
-            plot(grid, lx - 2, ey + 2, b'p');
-            plot(grid, rx + 2, ey + 2, b'p');
             plot(grid, mid, ey + 2, b'n');
         }
         Face::Watch => {
@@ -389,8 +409,6 @@ fn draw_face(grid: &mut [[u8; GRID_W]; GRID_H], lx: isize, rx: isize, ey: isize,
                 fill_rect(grid, ex, ey - 1, 2, 2, b'q');
                 plot(grid, ex, ey - 2, b'w');
             }
-            plot(grid, lx - 2, ey + 2, b'p');
-            plot(grid, rx + 2, ey + 2, b'p');
             plot(grid, mid, ey + 2, b'n');
             plot(grid, mid, ey + 3, b'M');
         }
@@ -400,106 +418,98 @@ fn draw_face(grid: &mut [[u8; GRID_W]; GRID_H], lx: isize, rx: isize, ey: isize,
                 plot(grid, ex, ey - 1, b'e');
                 plot(grid, ex + 1, ey, b'E');
             }
-            plot(grid, lx - 2, ey + 2, b'p');
-            plot(grid, rx + 2, ey + 2, b'p');
             plot(grid, mid, ey + 2, b'n');
             fill_rect(grid, mid - 1, ey + 3, 2, 1, b'M');
         }
         Face::Love => {
-            // > < happy eyes
             stamp(grid, lx - 1, ey - 1, &["E..", ".e.", "E.."]);
             stamp(grid, rx - 1, ey - 1, &["..E", ".e.", "..E"]);
-            plot(grid, lx - 2, ey + 2, b'p');
-            plot(grid, rx + 2, ey + 2, b'p');
             plot(grid, mid, ey + 2, b'n');
             fill_rect(grid, mid - 1, ey + 3, 2, 1, b'M');
         }
         Face::Sleep => {
-            fill_rect(grid, lx - 1, ey, 3, 1, b'E');
-            fill_rect(grid, rx - 1, ey, 3, 1, b'E');
+            fill_rect(grid, lx - 1, ey, 3, 1, b'n');
+            fill_rect(grid, rx - 1, ey, 3, 1, b'n');
             plot(grid, mid, ey + 2, b'n');
         }
         Face::Drowsy => {
-            fill_rect(grid, lx - 1, ey, 3, 2, b'e');
-            fill_rect(grid, rx - 1, ey, 3, 2, b'e');
+            fill_rect(grid, lx - 1, ey, 3, 1, b'e');
+            fill_rect(grid, rx - 1, ey, 3, 1, b'e');
             fill_rect(grid, lx - 1, ey - 1, 3, 1, b'd');
             fill_rect(grid, rx - 1, ey - 1, 3, 1, b'd');
             plot(grid, mid, ey + 2, b'n');
-            plot(grid, mid + 2, ey + 3, b'u'); // Tiny drop/tear
         }
     }
 }
 
-/// Renders one frame of Bagira directly into a pure-Rust `BgraBuffer` (`36 × 26 = 936` grid cells).
+/// Renders one frame of Bagira into a pure-Rust `BgraBuffer` (`36 × 28 = 1,008` grid cells).
 pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
     let f = frame % 2 == 1;
     let mut g = empty_grid();
 
     match pose {
         Pose::Sit => {
-            draw_front_cat(&mut g, 16, 24, f, false);
-            draw_face(&mut g, 12, 20, 11, if f { Face::Blink } else { Face::Neutral });
+            draw_front_cat(&mut g, 16, 26, f, false);
+            draw_face(&mut g, 12, 20, 12, if f { Face::Blink } else { Face::Neutral });
         }
         Pose::Loaf => {
-            draw_side_cat(&mut g, 16, 24, true, f);
-            draw_face(&mut g, 19, 24, 17, if f { Face::Blink } else { Face::Neutral });
+            draw_loaf_cat(&mut g, 16, 26, false, f);
+            draw_face(&mut g, 18, 22, 16, if f { Face::Blink } else { Face::Neutral });
         }
         Pose::Sleep => {
-            draw_side_cat(&mut g, 15, 24, true, f);
-            draw_face(&mut g, 18, 23, 17, Face::Sleep);
+            draw_loaf_cat(&mut g, 16, 26, true, f);
+            draw_face(&mut g, 18, 22, 19, Face::Sleep);
             if f {
                 stamp(&mut g, 27, 4, &["zzzz", "..z.", ".z..", "zzzz"]);
             } else {
-                stamp(&mut g, 26, 8, &["zzz", ".z.", "zzz"]);
+                stamp(&mut g, 25, 8, &["zzz", ".z.", "zzz"]);
             }
         }
         Pose::Watch => {
-            draw_front_cat(&mut g, 16, 24, f, true);
-            draw_face(&mut g, 12, 20, 11, Face::Watch);
+            draw_front_cat(&mut g, 16, 26, f, true);
+            draw_face(&mut g, 12, 20, 12, Face::Watch);
         }
         Pose::Coding => {
-            // True 3/4 side view typing on a glowing laptop!
-            draw_side_cat(&mut g, 12, 24, false, f);
-            draw_face(&mut g, 15, 20, 14, Face::Neutral);
-            // Laptop with animated screen glow + typing paw tap
+            // Cozy 3/4 side view with glowing laptop tucked RIGHT under Bagira's front paws!
+            draw_loaf_cat(&mut g, 13, 26, false, f);
+            draw_face(&mut g, 15, 19, 16, Face::Neutral);
             stamp(
                 &mut g,
-                22,
-                16,
+                19,
+                18,
                 if f {
                     &[
-                        ".......kkkkk",
-                        "......kzgugk",
-                        "......kzuugk",
-                        "......kzzuuk",
-                        "kkkkkkkszzzk",
-                        "kssssssssssk",
-                        ".kkkkkkkkkk.",
+                        ".......kkkkkk",
+                        "......kzgugsk",
+                        "......kzuugsk",
+                        "......kzzuusk",
+                        "kkkkkkkSzzssk",
+                        "kSSSSSSSSSSSk",
+                        ".kkkkkkkkkkk.",
                     ]
                 } else {
                     &[
-                        ".......kkkkk",
-                        "......kzuuzk",
-                        "......kzgzzk",
-                        "......kzzugk",
-                        "kkkkkkkszzzk",
-                        "kssssssssssk",
-                        ".kkkkkkkkkk.",
+                        ".......kkkkkk",
+                        "......kzuuzsk",
+                        "......kzgzzsk",
+                        "......kzzugsk",
+                        "kkkkkkkSzzssk",
+                        "kSSSSSSSSSSSk",
+                        ".kkkkkkkkkkk.",
                     ]
                 },
             );
-            // Animated tapping paw near keyboard
-            plot(&mut g, 23, if f { 19 } else { 20 }, b'b');
-            plot(&mut g, 24, if f { 19 } else { 20 }, b'm');
+            // Animated typing paw tapping keyboard
+            plot(&mut g, 20, if f { 21 } else { 22 }, b'b');
+            plot(&mut g, 21, if f { 21 } else { 22 }, b'm');
         }
         Pose::Meeting => {
-            // Front/3-4 Bagira wearing sleek sky-blue headset + pulsing live green LED + waves!
-            draw_front_cat(&mut g, 16, 24, f, false);
-            draw_face(&mut g, 12, 20, 11, Face::Neutral);
+            draw_front_cat(&mut g, 16, 26, f, false);
+            draw_face(&mut g, 12, 20, 12, Face::Neutral);
             stamp(
                 &mut g,
                 6,
-                2,
+                4,
                 &[
                     "......uuuuuuuu......",
                     "....uu........uu....",
@@ -515,21 +525,20 @@ pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
                     "....uuuu............",
                 ],
             );
-            plot(&mut g, 14, 13, if f { b'w' } else { b'g' });
-            plot(&mut g, 15, 13, b'g');
+            plot(&mut g, 14, 15, if f { b'w' } else { b'g' });
+            plot(&mut g, 15, 15, b'g');
             if f {
-                stamp(&mut g, 28, 7, &[".u", "..u", "..u", ".u"]);
-                stamp(&mut g, 31, 6, &[".u", "..u", "..u", "..u", ".u"]);
+                stamp(&mut g, 28, 8, &[".u", "..u", "..u", ".u"]);
+                stamp(&mut g, 31, 7, &[".u", "..u", "..u", "..u", ".u"]);
             }
         }
         Pose::Entertainment => {
-            // Cozy 3/4 side view lounging beside a striped popcorn bucket!
-            draw_side_cat(&mut g, 12, 24, true, f);
-            draw_face(&mut g, 15, 20, 17, Face::Happy);
+            draw_loaf_cat(&mut g, 13, 26, false, f);
+            draw_face(&mut g, 15, 19, 16, Face::Happy);
             stamp(
                 &mut g,
                 25,
-                if f { 13 } else { 14 },
+                if f { 15 } else { 16 },
                 &[
                     "..yYwy..",
                     ".YwyYwy.",
@@ -542,17 +551,17 @@ pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
                 ],
             );
             if f {
-                stamp(&mut g, 28, 10, &["Y", "y"]);
-                stamp(&mut g, 4, 6, &[".t.", "twt", ".t."]);
+                stamp(&mut g, 28, 12, &["Y", "y"]);
+                stamp(&mut g, 3, 6, &[".t.", "twt", ".t."]);
             }
         }
         Pose::Charge => {
-            draw_front_cat(&mut g, 15, 24, true, f);
-            draw_face(&mut g, 11, 19, 11, Face::Happy);
+            draw_front_cat(&mut g, 15, 26, true, f);
+            draw_face(&mut g, 11, 19, 12, Face::Happy);
             stamp(
                 &mut g,
                 25,
-                if f { 2 } else { 3 },
+                if f { 3 } else { 4 },
                 if f {
                     &[
                         "...kww",
@@ -576,18 +585,17 @@ pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
                 },
             );
             if f {
-                plot(&mut g, 24, 3, b'Y');
-                plot(&mut g, 32, 6, b'Y');
+                plot(&mut g, 24, 4, b'Y');
+                plot(&mut g, 32, 7, b'Y');
             }
         }
         Pose::LowBat => {
-            draw_side_cat(&mut g, 15, 24, true, false);
-            draw_face(&mut g, 18, 23, 17, Face::Drowsy);
-            // Blinking red low-battery icon above back
+            draw_loaf_cat(&mut g, 16, 26, true, false);
+            draw_face(&mut g, 18, 22, 19, Face::Drowsy);
             stamp(
                 &mut g,
-                21,
-                4,
+                20,
+                5,
                 if f {
                     &[
                         "sssssssss.",
@@ -608,12 +616,12 @@ pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
             );
         }
         Pose::Glasses => {
-            draw_front_cat(&mut g, 16, 24, f, false);
-            draw_face(&mut g, 12, 20, 11, Face::Neutral);
+            draw_front_cat(&mut g, 16, 26, f, false);
+            draw_face(&mut g, 12, 20, 12, Face::Neutral);
             stamp(
                 &mut g,
                 8,
-                8,
+                9,
                 if f {
                     &[
                         ".kkkkk...kkkkk..",
@@ -634,12 +642,12 @@ pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
             );
         }
         Pose::Drink => {
-            draw_front_cat(&mut g, 16, 24, f, false);
-            draw_face(&mut g, 12, 20, 11, Face::Happy);
+            draw_front_cat(&mut g, 16, 26, f, false);
+            draw_face(&mut g, 12, 20, 12, Face::Happy);
             stamp(
                 &mut g,
                 12,
-                if f { 15 } else { 16 },
+                if f { 17 } else { 18 },
                 &[
                     "kkkkkkkk",
                     "kaaaaaak",
@@ -650,16 +658,16 @@ pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
                 ],
             );
             if f {
-                plot(&mut g, 16, 13, b'a');
+                plot(&mut g, 16, 15, b'a');
             }
         }
         Pose::Snack => {
-            draw_front_cat(&mut g, 16, 24, f, false);
-            draw_face(&mut g, 12, 20, 11, Face::Love);
+            draw_front_cat(&mut g, 16, 26, f, false);
+            draw_face(&mut g, 12, 20, 12, Face::Love);
             stamp(
                 &mut g,
                 11,
-                if f { 16 } else { 17 },
+                if f { 18 } else { 19 },
                 &[
                     "..oooo...O",
                     ".oowooo.OO",
@@ -671,22 +679,21 @@ pub fn render_pet_bgra(pose: Pose, frame: u8, scale: u32) -> BgraBuffer {
         }
         Pose::Celebrate => {
             let bounce = if f { -2 } else { 0 };
-            draw_front_cat(&mut g, 16, 23 + bounce, true, true);
-            draw_face(&mut g, 12, 20, 10 + bounce, Face::Love);
+            draw_front_cat(&mut g, 16, 26 + bounce, true, true);
+            draw_face(&mut g, 12, 20, 12 + bounce, Face::Love);
             stamp(&mut g, 2, if f { 2 } else { 4 }, &[".y.", "ywy", ".y."]);
             stamp(&mut g, 30, if f { 4 } else { 2 }, &[".g.", "gwg", ".g."]);
-            stamp(&mut g, 15, if f { 0 } else { 1 }, &[".p.p.", "ppppp", ".ppp.", "..p.."]);
+            stamp(&mut g, 14, if f { 0 } else { 1 }, &[".p.p.", "ppppp", ".ppp.", "..p.."]);
         }
         Pose::Jump => {
-            let bounce = if f { -2 } else { -1 };
-            draw_side_cat(&mut g, 16, 22 + bounce, false, true);
-            draw_face(&mut g, 19, 24, 12 + bounce, Face::Happy);
-            stamp(&mut g, 29, 3, &[".y.", "ywy", ".y."]);
+            draw_jump_cat(&mut g, 16, 24, f);
+            draw_face(&mut g, 20, 24, if f { 11 } else { 13 }, Face::Happy);
+            stamp(&mut g, 30, 3, &[".y.", "ywy", ".y."]);
         }
         Pose::Stretch => {
-            draw_side_cat(&mut g, 16, 24, false, f);
-            draw_face(&mut g, 19, 24, 14, Face::Happy);
-            stamp(&mut g, 4, 4, &[".y.", "ywy", ".y."]);
+            draw_stretch_cat(&mut g, 16, 26, f);
+            draw_face(&mut g, 20, 24, 19, Face::Happy);
+            stamp(&mut g, 4, 5, &[".y.", "ywy", ".y."]);
         }
     }
 
@@ -700,7 +707,7 @@ mod tests {
     #[test]
     fn grid_has_over_700_cells() {
         assert!(GRID_CELLS >= 700, "expected >= 700 cells, got {GRID_CELLS}");
-        assert_eq!(GRID_CELLS, 936);
+        assert_eq!(GRID_CELLS, 1008);
     }
 
     #[test]

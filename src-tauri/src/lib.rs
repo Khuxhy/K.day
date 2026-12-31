@@ -179,8 +179,8 @@ fn render_pet_frame(pose: String, frame: u8, scale: Option<u32>) -> pet_renderer
 }
 
 #[cfg(not(mobile))]
-pub fn show_floating_pet(app: &AppHandle, message: &str, pose: &str, duration_ms: u64) {
-    let (pet_enabled, mode, style) = app
+pub fn show_floating_pet(app: &AppHandle, message: &str, pose: &str, _duration_ms: u64) {
+    let (pet_enabled, mode, style, duration_sec) = app
         .state::<AppState>()
         .data
         .lock()
@@ -189,14 +189,16 @@ pub fn show_floating_pet(app: &AppHandle, message: &str, pose: &str, duration_ms
                 d.settings.pet_enabled,
                 d.settings.floating_pet_mode.clone(),
                 d.settings.pet_style.clone(),
+                d.settings.pet_message_duration_sec.clamp(1, 15),
             )
         })
-        .unwrap_or((true, "events".into(), "chibi".into()));
+        .unwrap_or((true, "events".into(), "chibi".into(), 4));
 
     if !pet_enabled || mode == "off" {
         return;
     }
 
+    let duration_ms = (duration_sec as u64) * 1000;
     if let Some(window) = app.get_webview_window("pet") {
         position_pet_window(app, &window);
         let _ = window.show();
@@ -262,6 +264,7 @@ fn sync_floating_pet(
     #[allow(unused_variables)] mode: String,
     #[allow(unused_variables)] pet_enabled: bool,
     #[allow(unused_variables)] pet_style: String,
+    #[allow(unused_variables)] duration_sec: Option<u32>,
 ) {
     #[cfg(not(mobile))]
     {
@@ -272,6 +275,7 @@ fn sync_floating_pet(
                 "mode": mode,
                 "petEnabled": pet_enabled,
                 "style": pet_style,
+                "durationSec": duration_sec.unwrap_or(4).clamp(1, 15),
             }),
         );
         if let Some(window) = app.get_webview_window("pet") {

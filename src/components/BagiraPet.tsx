@@ -4,7 +4,7 @@ import type { FloatingPoseName } from '../lib/petEvents';
 import type { PetStyle } from '../types';
 
 export const BAGIRA_STYLES: Array<{ id: PetStyle; label: string; src: string }> = [
-  { id: 'buffer', label: 'BGRA 936', src: '' },
+  { id: 'buffer', label: 'BGRA 1K', src: '' },
   { id: 'pixel', label: 'Pixel', src: '/bagira/pixel/sit.png' },
   { id: 'chibi', label: 'Chibi', src: '/bagira/chibi/sit.png' },
 ];
@@ -116,6 +116,8 @@ export function BagiraPet({
   const [badgeKey, setBadgeKey] = useState(0);
   const [treatsBurst, setTreatsBurst] = useState<Array<{ id: number; emoji: string; dx: number }>>([]);
   const [pos, setPos] = useState<{ x: number; y: number }>(loadSavedPos);
+  const posRef = useRef(pos);
+  posRef.current = pos;
   const [dragging, setDragging] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -288,7 +290,7 @@ export function BagiraPet({
     if (drag.moved) {
       setDragging(false);
       try {
-        localStorage.setItem(PET_POS_KEY, JSON.stringify(pos));
+        localStorage.setItem(PET_POS_KEY, JSON.stringify(posRef.current));
       } catch {
         // Ignore storage issues
       }

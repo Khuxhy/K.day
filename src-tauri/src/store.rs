@@ -53,6 +53,10 @@ fn default_eye_care_interval_min() -> u32 {
     20
 }
 
+fn default_pet_message_duration_sec() -> u32 {
+    4
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PetPosition {
     pub x: f64,
@@ -91,6 +95,8 @@ pub struct Settings {
     pub eye_care_enabled: bool,
     #[serde(default = "default_eye_care_interval_min")]
     pub eye_care_interval_min: u32,
+    #[serde(default = "default_pet_message_duration_sec")]
+    pub pet_message_duration_sec: u32,
 }
 
 impl Default for Settings {
@@ -116,6 +122,7 @@ impl Default for Settings {
             hydration_interval_min: 60,
             eye_care_enabled: true,
             eye_care_interval_min: 20,
+            pet_message_duration_sec: 4,
         }
     }
 }
@@ -261,6 +268,7 @@ mod tests {
         assert!(s.pet_enabled);
         assert_eq!(s.pet_style, "chibi");
         assert_eq!(s.floating_pet_mode, "events");
+        assert_eq!(s.pet_message_duration_sec, 4);
     }
 
     #[test]
@@ -301,6 +309,7 @@ mod tests {
         assert!(parsed.settings.pet_enabled);
         assert_eq!(parsed.settings.pet_style, "chibi");
         assert_eq!(parsed.settings.floating_pet_mode, "events");
+        assert_eq!(parsed.settings.pet_message_duration_sec, 4);
         assert!(parsed.settings.auto_check_updates);
     }
 }

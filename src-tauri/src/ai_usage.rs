@@ -77,48 +77,13 @@ fn curl_json(
 ) -> Option<Value> {
     let mut cmd = make_command(curl_bin());
     cmd.args(["-sS", "--max-time", "8", "-X", method, "--config", "-"]);
-    if body.is_some() {
-        cmd.args(["-H", "Content-Type: application/json", "-d", "@-"]);
+    if let Some(payload) = body {
+        cmd.args(["-H", "Content-Type: application/json", "-d", payload]);
     }
     cmd.arg(url)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-
-    // Write config + optional body via a separate temp? No: only pass headers on stdin when no body;
-    // when body is present, pass config via --config - and body via separate flag (never contains tokens).
-    if let Some(payload) = body {
-        let mut c = make_command(curl_bin());
-        c.args([
-            "-sS",
-            "--max-time",
-            "8",
-            "-X",
-            method,
-            "--config",
-            "-",
-            "-H",
-            "Content-Type: application/json",
-            "-d",
-            payload,
-            url,
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-        let mut child = c.spawn().ok()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            for (k, v) in headers {
-                let sanitized = v.replace(['\r', '\n', '"'], "");
-                let _ = writeln!(stdin, "header = \"{k}: {sanitized}\"");
-            }
-        }
-        let out = child.wait_with_output().ok()?;
-        if !out.status.success() {
-            return None;
-        }
-        return serde_json::from_slice::<Value>(&out.stdout).ok();
-    }
 
     let mut child = cmd.spawn().ok()?;
     if let Some(mut stdin) = child.stdin.take() {

@@ -107,8 +107,15 @@ export default function App() {
       data.settings.floatingPetMode ?? 'events',
       data.settings.petEnabled,
       data.settings.petStyle,
+      data.settings.petMessageDurationSec ?? 4,
     );
-  }, [loaded, data.settings.floatingPetMode, data.settings.petEnabled, data.settings.petStyle]);
+  }, [
+    loaded,
+    data.settings.floatingPetMode,
+    data.settings.petEnabled,
+    data.settings.petStyle,
+    data.settings.petMessageDurationSec,
+  ]);
 
   // Background check for updates (macOS, Windows, Android)
   useEffect(() => {

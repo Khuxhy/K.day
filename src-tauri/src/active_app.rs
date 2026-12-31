@@ -11,11 +11,12 @@ pub fn classify_app(raw_name: &str) -> &'static str {
     let name = raw_name.trim().to_ascii_lowercase();
     let stem = name.strip_suffix(".exe").unwrap_or(&name);
 
-    const CODING: &[&str] = &[
+    const CODING_EXACT: &[&str] = &[
         "code",
         "code - insiders",
         "cursor",
         "antigravity",
+        "antigravity ide",
         "agy",
         "claude",
         "codex",
@@ -37,7 +38,6 @@ pub fn classify_app(raw_name: &str) -> &'static str {
         "wt",
         "powershell",
         "pwsh",
-        "cmd",
         "iterm2",
         "terminal",
         "warp",
@@ -50,11 +50,15 @@ pub fn classify_app(raw_name: &str) -> &'static str {
         "android studio",
         "opencode",
     ];
-    if CODING.iter().any(|k| stem == *k || stem.contains(k)) {
+    if CODING_EXACT.contains(&stem)
+        || stem.starts_with("antigravity")
+        || stem.starts_with("intellij")
+        || stem.starts_with("android studio")
+    {
         return "coding";
     }
 
-    const MEETING: &[&str] = &[
+    const MEETING_EXACT: &[&str] = &[
         "ms-teams",
         "teams",
         "microsoft teams",
@@ -65,11 +69,11 @@ pub fn classify_app(raw_name: &str) -> &'static str {
         "facetime",
         "skype",
     ];
-    if MEETING.iter().any(|k| stem == *k || stem.contains(k)) {
+    if MEETING_EXACT.contains(&stem) || stem.starts_with("microsoft teams") {
         return "meeting";
     }
 
-    const ENTERTAINMENT: &[&str] = &[
+    const ENTERTAINMENT_EXACT: &[&str] = &[
         "chrome",
         "google chrome",
         "msedge",
@@ -86,7 +90,10 @@ pub fn classify_app(raw_name: &str) -> &'static str {
         "music",
         "youtube",
     ];
-    if ENTERTAINMENT.iter().any(|k| stem == *k || stem.contains(k)) {
+    if ENTERTAINMENT_EXACT.contains(&stem)
+        || stem.starts_with("google chrome")
+        || stem.starts_with("microsoft edge")
+    {
         return "entertainment";
     }
 
@@ -197,7 +204,7 @@ mod tests {
     #[test]
     fn classifies_coding_meeting_entertainment_and_idle() {
         assert_eq!(classify_app("Code.exe"), "coding");
-        assert_eq!(classify_app("Antigravity"), "coding");
+        assert_eq!(classify_app("Antigravity IDE.exe"), "coding");
         assert_eq!(classify_app("cursor.exe"), "coding");
         assert_eq!(classify_app("claude"), "coding");
         assert_eq!(classify_app("codex.exe"), "coding");
@@ -207,5 +214,9 @@ mod tests {
         assert_eq!(classify_app("msedge.exe"), "entertainment");
         assert_eq!(classify_app("Safari"), "entertainment");
         assert_eq!(classify_app("explorer.exe"), "idle");
+        // Ensure short tokens do NOT false-positive match unrelated apps
+        assert_eq!(classify_app("my_barcode_reader.exe"), "idle");
+        assert_eq!(classify_app("searchhost.exe"), "idle");
+        assert_eq!(classify_app("awtv_player.exe"), "idle");
     }
 }

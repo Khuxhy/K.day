@@ -138,7 +138,7 @@ export function SettingsView({
                       }`}
                     >
                       {opt.id === 'buffer' ? (
-                        <BagiraCanvas pose="coding" size={38} />
+                        <BagiraCanvas pose="sit" size={38} />
                       ) : (
                         <img
                           src={opt.src}
@@ -190,7 +190,13 @@ export function SettingsView({
                       <button
                         key={pose}
                         type="button"
-                        onClick={() => triggerFloatingPet(label, pose, 4500)}
+                        onClick={() =>
+                          triggerFloatingPet(
+                            label,
+                            pose,
+                            (settings.petMessageDurationSec ?? 4) * 1000,
+                          )
+                        }
                         title={`Preview ${label}`}
                         className="flex flex-col items-center justify-center gap-0.5 rounded-md p-1 transition hover:bg-surface-2"
                       >
@@ -215,37 +221,69 @@ export function SettingsView({
               )}
 
               {desktop && (
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-[10.5px] text-muted">Floating overlay</span>
-                  <div className="flex items-center gap-1">
-                    <div className="flex rounded-lg border border-border bg-bg p-0.5 text-[10px]">
-                      {(['events', 'always', 'off'] as FloatingPetMode[]).map((m) => (
+                <>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[10.5px] text-muted">Floating overlay</span>
+                    <div className="flex items-center gap-1">
+                      <div className="flex rounded-lg border border-border bg-bg p-0.5 text-[10px]">
+                        {(['events', 'always', 'off'] as FloatingPetMode[]).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => onChange({ floatingPetMode: m })}
+                            className={`rounded-md px-1.5 py-0.5 capitalize transition ${
+                              (settings.floatingPetMode ?? 'events') === m
+                                ? 'bg-accent font-medium text-accent-fg'
+                                : 'text-muted hover:text-text'
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                      {(settings.floatingPetMode ?? 'events') !== 'off' && (
                         <button
-                          key={m}
                           type="button"
-                          onClick={() => onChange({ floatingPetMode: m })}
-                          className={`rounded-md px-1.5 py-0.5 capitalize transition ${
-                            (settings.floatingPetMode ?? 'events') === m
-                              ? 'bg-accent font-medium text-accent-fg'
-                              : 'text-muted hover:text-text'
-                          }`}
+                          onClick={() =>
+                            triggerFloatingPet(
+                              'hi my name is bagira :3',
+                              'sit',
+                              (settings.petMessageDurationSec ?? 4) * 1000,
+                            )
+                          }
+                          className="rounded-md border border-border bg-bg px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
+                          title="Preview floating Bagira"
                         >
-                          {m}
+                          Peek
                         </button>
-                      ))}
+                      )}
                     </div>
-                    {(settings.floatingPetMode ?? 'events') !== 'off' && (
-                      <button
-                        type="button"
-                        onClick={() => triggerFloatingPet('hi my name is bagira :3', 'jump', 4500)}
-                        className="rounded-md border border-border bg-bg px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
-                        title="Preview floating Bagira"
-                      >
-                        Peek
-                      </button>
-                    )}
                   </div>
-                </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] text-muted">Message duration</span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="range"
+                        min={1}
+                        max={15}
+                        value={settings.petMessageDurationSec ?? 4}
+                        onChange={(e) =>
+                          onChange({
+                            petMessageDurationSec: Math.max(
+                              1,
+                              Math.min(15, Number(e.target.value) || 4),
+                            ),
+                          })
+                        }
+                        className="w-20 accent-[var(--k-accent)]"
+                      />
+                      <span className="w-6 text-right tabular-nums text-[10.5px] text-text">
+                        {settings.petMessageDurationSec ?? 4}s
+                      </span>
+                    </div>
+                  </div>
+                </>
               )}
             </>
           )}
@@ -313,7 +351,13 @@ export function SettingsView({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => triggerFloatingPet('sip some water pls :3', 'drink', 5500)}
+                  onClick={() =>
+                    triggerFloatingPet(
+                      'sip some water pls :3',
+                      'drink',
+                      (settings.petMessageDurationSec ?? 4) * 1000,
+                    )
+                  }
                   className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
                 >
                   Test
@@ -348,7 +392,11 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() =>
-                    triggerFloatingPet('look away 20s — rest ur eyes ^_^', 'glasses', 5500)
+                    triggerFloatingPet(
+                      'look away 20s — rest ur eyes ^_^',
+                      'glasses',
+                      (settings.petMessageDurationSec ?? 4) * 1000,
+                    )
                   }
                   className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
                 >

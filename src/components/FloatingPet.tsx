@@ -20,6 +20,7 @@ interface PetSettingsPayload {
   mode?: FloatingPetMode;
   petEnabled?: boolean;
   style?: PetStyle;
+  durationSec?: number;
 }
 
 interface ActiveAppPayload {
@@ -120,6 +121,7 @@ export function FloatingPet() {
 
   const modeRef = useRef<FloatingPetMode>('events');
   modeRef.current = mode;
+  const durationSecRef = useRef<number>(4);
 
   const hideTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
@@ -144,6 +146,9 @@ export function FloatingPet() {
         if (s?.petStyle === 'pixel' || s?.petStyle === 'chibi' || s?.petStyle === 'buffer') {
           setStyle(s.petStyle);
         }
+        if (typeof s?.petMessageDurationSec === 'number') {
+          durationSecRef.current = Math.max(1, Math.min(15, s.petMessageDurationSec));
+        }
         if (
           s?.floatingPetMode === 'events' ||
           s?.floatingPetMode === 'always' ||
@@ -161,11 +166,13 @@ export function FloatingPet() {
   }, []);
 
   useEffect(() => {
+    let disposed = false;
     let unlistenEvent: (() => void) | undefined;
     let unlistenSettings: (() => void) | undefined;
     let unlistenApp: (() => void) | undefined;
 
     listen<PetEventPayload>('kday://pet-event', (event) => {
+      if (disposed) return;
       const p = event.payload ?? {};
       clearTimers();
       if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'buffer') setStyle(p.style);
@@ -174,7 +181,8 @@ export function FloatingPet() {
       setMessage(p.message ? p.message.trim() : null);
       setVisible(true);
 
-      const duration = Math.max(2000, Math.min(15000, p.durationMs ?? 5500));
+      const userMs = Math.max(1, Math.min(15, durationSecRef.current)) * 1000;
+      const duration = p.durationMs ? Math.max(1000, Math.min(15000, p.durationMs)) : userMs;
       bubbleTimerRef.current = window.setTimeout(() => {
         setMessage(null);
         setEventPose(null);
@@ -184,14 +192,19 @@ export function FloatingPet() {
         hideTimerRef.current = window.setTimeout(() => {
           setVisible(false);
           invoke('hide_floating_pet').catch(() => {});
-        }, duration + 350);
+        }, duration + 250);
       }
     }).then((fn) => {
-      unlistenEvent = fn;
+      if (disposed) fn();
+      else unlistenEvent = fn;
     });
 
     listen<PetSettingsPayload>('kday://pet-settings', (event) => {
+      if (disposed) return;
       const p = event.payload ?? {};
+      if (typeof p.durationSec === 'number') {
+        durationSecRef.current = Math.max(1, Math.min(15, p.durationSec));
+      }
       if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'buffer') setStyle(p.style);
       if (p.mode === 'events' || p.mode === 'always' || p.mode === 'off') {
         setMode(p.mode);
@@ -206,17 +219,21 @@ export function FloatingPet() {
         }
       }
     }).then((fn) => {
-      unlistenSettings = fn;
+      if (disposed) fn();
+      else unlistenSettings = fn;
     });
 
     listen<ActiveAppPayload>('kday://active-app', (event) => {
+      if (disposed) return;
       const cat = event.payload?.category ?? 'idle';
       setBasePose(categoryToPose(cat));
     }).then((fn) => {
-      unlistenApp = fn;
+      if (disposed) fn();
+      else unlistenApp = fn;
     });
 
     return () => {
+      disposed = true;
       clearTimers();
       unlistenEvent?.();
       unlistenSettings?.();

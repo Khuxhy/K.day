@@ -46,6 +46,7 @@ export interface Settings {
   petStyle: PetStyle;
   floatingPetMode?: FloatingPetMode;
   floatingPetPos?: PetPosition | null;
+  petMessageDurationSec?: number;
   autoCheckUpdates?: boolean;
   hydrationEnabled?: boolean;
   hydrationIntervalMin?: number;
@@ -99,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   petStyle: 'chibi',
   floatingPetMode: 'events',
   floatingPetPos: null,
+  petMessageDurationSec: 4,
   autoCheckUpdates: true,
   hydrationEnabled: true,
   hydrationIntervalMin: 60,
