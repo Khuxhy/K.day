@@ -20,6 +20,7 @@ import {
 import { playAllDoneSound, playCheckSound } from './lib/sound';
 import {
   hideWindow,
+  isDesktopApp,
   isMobile,
   isTauri,
   loadAppData,
@@ -35,6 +36,21 @@ function makeId(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID()
     : `t-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function filePathToTaskTitle(path: string): string {
+  const parts = path.split(/[/\\]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path.trim();
+}
+
+function isExternalDrag(e: React.DragEvent): boolean {
+  const types = Array.from(e.dataTransfer?.types ?? []);
+  if (types.includes('application/x-kday-task')) return false;
+  return (
+    types.includes('Files') ||
+    types.includes('text/uri-list') ||
+    types.includes('text/plain')
+  );
 }
 
 export default function App() {
@@ -61,6 +77,10 @@ export default function App() {
   const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [externalDragActive, setExternalDragActive] = useState(false);
+  const dragDepthRef = useRef(0);
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
   const undoTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -173,6 +193,55 @@ export default function App() {
       }).then((fn) => {
         unlisten = fn;
       });
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  // Native OS file drag-and-drop capture (macOS Finder / Windows Explorer)
+  useEffect(() => {
+    if (!isDesktopApp()) return;
+    let unlisten: (() => void) | undefined;
+    import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
+      getCurrentWindow()
+        .onDragDropEvent((event) => {
+          const payload = event.payload;
+          if (payload.type === 'enter' || payload.type === 'over') {
+            setExternalDragActive(true);
+          } else if (payload.type === 'drop') {
+            setExternalDragActive(false);
+            const paths = payload.paths ?? [];
+            if (paths.length === 0) return;
+            const targetDate = selectedDateRef.current;
+            const created: Task[] = paths
+              .map((p) => filePathToTaskTitle(p))
+              .filter(Boolean)
+              .map((title) => ({
+                id: makeId(),
+                title,
+                date: targetDate,
+                time: null,
+                completed: false,
+                completedAt: null,
+                carryCount: 0,
+                originalDate: targetDate,
+                createdAt: new Date().toISOString(),
+              }));
+            if (created.length > 0) {
+              setData((prev) => ({ ...prev, tasks: [...prev.tasks, ...created] }));
+              setView('main');
+            }
+          } else {
+            setExternalDragActive(false);
+          }
+        })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {
+          // Non-fatal if drag-drop listener is unavailable
+        });
     });
     return () => {
       unlisten?.();
@@ -456,12 +525,90 @@ export default function App() {
 
   const mobile = isMobile();
 
+  const handleExternalDragEnter = (e: React.DragEvent) => {
+    if (!isExternalDrag(e)) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setExternalDragActive(true);
+  };
+
+  const handleExternalDragOver = (e: React.DragEvent) => {
+    if (!isExternalDrag(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleExternalDragLeave = (e: React.DragEvent) => {
+    if (!isExternalDrag(e)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setExternalDragActive(false);
+    }
+  };
+
+  const handleExternalDrop = (e: React.DragEvent) => {
+    if (!isExternalDrag(e)) return;
+    e.preventDefault();
+    dragDepthRef.current = 0;
+    setExternalDragActive(false);
+
+    const files = Array.from(e.dataTransfer.files ?? []);
+    if (files.length > 0) {
+      const targetDate = selectedDate;
+      const created: Task[] = files
+        .map((f) => f.name.trim())
+        .filter(Boolean)
+        .map((title) => ({
+          id: makeId(),
+          title,
+          date: targetDate,
+          time: null,
+          completed: false,
+          completedAt: null,
+          carryCount: 0,
+          originalDate: targetDate,
+          createdAt: new Date().toISOString(),
+        }));
+      if (created.length > 0) {
+        setData((prev) => ({ ...prev, tasks: [...prev.tasks, ...created] }));
+        setView('main');
+      }
+      return;
+    }
+
+    const rawText =
+      e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+    const firstLine = rawText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find((l) => l && !l.startsWith('#'));
+    if (firstLine) {
+      addTask(firstLine.slice(0, 200));
+      setView('main');
+    }
+  };
+
   return (
     <div
+      onDragEnter={handleExternalDragEnter}
+      onDragOver={handleExternalDragOver}
+      onDragLeave={handleExternalDragLeave}
+      onDrop={handleExternalDrop}
       className={`relative flex h-full w-full flex-col overflow-hidden bg-bg text-text ${
         mobile ? 'k-safe-area rounded-none border-0' : 'rounded-card border border-border shadow-popover'
       }`}
     >
+      {/* External file/text drop overlay */}
+      {externalDragActive && (
+        <div className="pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center rounded-card border-2 border-dashed border-accent bg-bg/85 p-4 text-center backdrop-blur-[2px]">
+          <Plus className="h-6 w-6 text-accent" />
+          <div className="mt-1.5 text-[13px] font-semibold text-text">Drop to add task</div>
+          <div className="mt-0.5 text-[11px] text-muted">
+            Files, links, or text → {formatDayHeading(selectedDate, todayKey)}
+          </div>
+        </div>
+      )}
+
       <ConfettiBurst triggerKey={confettiKey} />
 
       {/* Confirm completing a future-scheduled task */}

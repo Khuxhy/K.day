@@ -104,9 +104,11 @@ export function MiniCalendar({
               }}
               onDragLeave={() => setDragOverDate(null)}
               onDrop={(e) => {
+                const taskId = e.dataTransfer.getData('application/x-kday-task');
+                if (!taskId) return;
                 e.preventDefault();
-                const taskId = e.dataTransfer.getData('text/plain');
-                if (taskId) onDropTaskToDate(taskId, cell.dateKey);
+                e.stopPropagation();
+                onDropTaskToDate(taskId, cell.dateKey);
                 setDragOverDate(null);
               }}
               className={`group relative flex h-8 flex-col items-center justify-center rounded-lg text-[12px] transition ${

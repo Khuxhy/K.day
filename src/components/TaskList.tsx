@@ -55,6 +55,7 @@ export function TaskList({
             key={task.id}
             draggable
             onDragStart={(e) => {
+              e.dataTransfer.setData('application/x-kday-task', task.id);
               e.dataTransfer.setData('text/plain', task.id);
               e.dataTransfer.effectAllowed = 'move';
             }}
@@ -67,10 +68,12 @@ export function TaskList({
               if (dragOverId === task.id) setDragOverId(null);
             }}
             onDrop={(e) => {
-              e.preventDefault();
-              const fromId = e.dataTransfer.getData('text/plain');
+              const fromId = e.dataTransfer.getData('application/x-kday-task');
               setDragOverId(null);
-              if (fromId && fromId !== task.id) {
+              if (!fromId) return;
+              e.preventDefault();
+              e.stopPropagation();
+              if (fromId !== task.id) {
                 onReorder(fromId, task.id);
               }
             }}

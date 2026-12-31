@@ -47,6 +47,7 @@ export function SomedayDrawer({
                   key={task.id}
                   draggable
                   onDragStart={(e) => {
+                    e.dataTransfer.setData('application/x-kday-task', task.id);
                     e.dataTransfer.setData('text/plain', task.id);
                     e.dataTransfer.effectAllowed = 'move';
                   }}
