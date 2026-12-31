@@ -2,6 +2,7 @@
 mod active_app;
 #[cfg(not(mobile))]
 mod ai_usage;
+mod pet_renderer;
 #[cfg(not(mobile))]
 mod scheduler;
 mod store;
@@ -164,6 +165,19 @@ fn get_ai_tools_status(#[allow(unused_variables)] force: Option<bool>) -> Vec<se
     }
 }
 
+#[tauri::command]
+fn render_pet_frame(pose: String, frame: u8, scale: Option<u32>) -> pet_renderer::RenderedPetFrame {
+    let parsed_pose = pet_renderer::Pose::from_str(&pose);
+    let safe_scale = scale.unwrap_or(2).clamp(1, 6);
+    let buf = pet_renderer::render_pet_bgra(parsed_pose, frame, safe_scale);
+    pet_renderer::RenderedPetFrame {
+        width: buf.width,
+        height: buf.height,
+        grid_cells: pet_renderer::GRID_CELLS,
+        rgba: buf.to_rgba(),
+    }
+}
+
 #[cfg(not(mobile))]
 pub fn show_floating_pet(app: &AppHandle, message: &str, pose: &str, duration_ms: u64) {
     let (pet_enabled, mode, style) = app
@@ -321,7 +335,8 @@ pub fn run() {
             open_main_from_pet,
             sync_floating_pet,
             save_floating_pet_position,
-            get_ai_tools_status
+            get_ai_tools_status,
+            render_pet_frame
         ])
         .setup(|#[allow(unused_variables)] app| {
             let initial_data = store::read_data(app.handle());

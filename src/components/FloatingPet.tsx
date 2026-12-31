@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { BagiraCanvas } from './BagiraCanvas';
 import type { AppData, FloatingPetMode, PetStyle } from '../types';
 import type { FloatingPoseName } from '../lib/petEvents';
 
@@ -140,7 +141,7 @@ export function FloatingPet() {
     invoke<Partial<AppData>>('load_data')
       .then((data) => {
         const s = data.settings;
-        if (s?.petStyle === 'pixel' || s?.petStyle === 'chibi') {
+        if (s?.petStyle === 'pixel' || s?.petStyle === 'chibi' || s?.petStyle === 'buffer') {
           setStyle(s.petStyle);
         }
         if (
@@ -167,7 +168,7 @@ export function FloatingPet() {
     listen<PetEventPayload>('kday://pet-event', (event) => {
       const p = event.payload ?? {};
       clearTimers();
-      if (p.style === 'pixel' || p.style === 'chibi') setStyle(p.style);
+      if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'buffer') setStyle(p.style);
       if (p.mode === 'events' || p.mode === 'always' || p.mode === 'off') setMode(p.mode);
       setEventPose(normalizePose(p.pose));
       setMessage(p.message ? p.message.trim() : null);
@@ -191,7 +192,7 @@ export function FloatingPet() {
 
     listen<PetSettingsPayload>('kday://pet-settings', (event) => {
       const p = event.payload ?? {};
-      if (p.style === 'pixel' || p.style === 'chibi') setStyle(p.style);
+      if (p.style === 'pixel' || p.style === 'chibi' || p.style === 'buffer') setStyle(p.style);
       if (p.mode === 'events' || p.mode === 'always' || p.mode === 'off') {
         setMode(p.mode);
         if (p.petEnabled && p.mode === 'always') {
@@ -317,19 +318,23 @@ export function FloatingPet() {
               {accent}
             </span>
           )}
-          <img
-            src={spriteSrc}
-            alt={`Bagira (${activePose})`}
-            draggable={false}
-            className={`${animClass} h-16 w-16 object-contain object-bottom`}
-            style={{
-              imageRendering: isPixelArt ? 'pixelated' : 'auto',
-              filter:
-                activePose === 'charge' || activePose === 'entertainment'
-                  ? undefined
-                  : 'drop-shadow(0 0 1px rgba(255,255,255,0.2)) drop-shadow(0 3px 6px rgba(0,0,0,0.38))',
-            }}
-          />
+          {style === 'buffer' ? (
+            <BagiraCanvas pose={activePose} size={72} />
+          ) : (
+            <img
+              src={spriteSrc}
+              alt={`Bagira (${activePose})`}
+              draggable={false}
+              className={`${animClass} h-16 w-16 object-contain object-bottom`}
+              style={{
+                imageRendering: isPixelArt ? 'pixelated' : 'auto',
+                filter:
+                  activePose === 'charge' || activePose === 'entertainment'
+                    ? undefined
+                    : 'drop-shadow(0 0 1px rgba(255,255,255,0.2)) drop-shadow(0 3px 6px rgba(0,0,0,0.38))',
+              }}
+            />
+          )}
         </button>
       </div>
     </div>

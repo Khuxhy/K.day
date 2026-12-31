@@ -532,8 +532,12 @@ export default function App() {
 
   const importData = (imported: AppData) => {
     const mergedSettings = { ...DEFAULT_SETTINGS, ...(imported.settings ?? {}) };
-    if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
-      mergedSettings.petStyle = 'pixel';
+    if (
+      mergedSettings.petStyle !== 'pixel' &&
+      mergedSettings.petStyle !== 'chibi' &&
+      mergedSettings.petStyle !== 'buffer'
+    ) {
+      mergedSettings.petStyle = 'buffer';
     }
     setData({
       tasks: imported.tasks,

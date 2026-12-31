@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { BagiraCanvas } from './BagiraCanvas';
+import type { FloatingPoseName } from '../lib/petEvents';
 import type { PetStyle } from '../types';
 
 export const BAGIRA_STYLES: Array<{ id: PetStyle; label: string; src: string }> = [
+  { id: 'buffer', label: 'BGRA 936', src: '' },
   { id: 'pixel', label: 'Pixel', src: '/bagira/pixel/sit.png' },
   { id: 'chibi', label: 'Chibi', src: '/bagira/chibi/sit.png' },
 ];
@@ -145,7 +148,7 @@ export function BagiraPet({
 
   // Preload active style sprites once per session
   useEffect(() => {
-    if (preloadedStyles.has(style)) return;
+    if (style === 'buffer' || preloadedStyles.has(style)) return;
     preloadedStyles.add(style);
     const list = style === 'chibi' ? [...BASE_POSES, ...CHIBI_EXTRA_POSES] : BASE_POSES;
     list.forEach((p) => {
@@ -388,21 +391,30 @@ export function BagiraPet({
             </span>
           )}
 
-          <img
-            src={`/bagira/${style}/${activePose}.png`}
-            alt={`Bagira (${style} ${activePose})`}
-            draggable={false}
-            className={`h-12 w-12 object-contain object-bottom ${
-              activeAction === 'sit' || activeAction === 'loaf' || activeAction === 'sleep'
-                ? 'bagira-breathe'
-                : ''
-            }`}
-            style={{
-              imageRendering: style === 'pixel' ? 'pixelated' : 'auto',
-              filter:
-                'drop-shadow(0 0 1px rgba(255,255,255,0.18)) drop-shadow(0 2px 3px rgba(0,0,0,0.22))',
-            }}
-          />
+          {style === 'buffer' ? (
+            <BagiraCanvas
+              pose={
+                (activeAction === 'munch' ? 'snack' : activeAction) as FloatingPoseName
+              }
+              size={58}
+            />
+          ) : (
+            <img
+              src={`/bagira/${style}/${activePose}.png`}
+              alt={`Bagira (${style} ${activePose})`}
+              draggable={false}
+              className={`h-12 w-12 object-contain object-bottom ${
+                activeAction === 'sit' || activeAction === 'loaf' || activeAction === 'sleep'
+                  ? 'bagira-breathe'
+                  : ''
+              }`}
+              style={{
+                imageRendering: style === 'pixel' ? 'pixelated' : 'auto',
+                filter:
+                  'drop-shadow(0 0 1px rgba(255,255,255,0.18)) drop-shadow(0 2px 3px rgba(0,0,0,0.22))',
+              }}
+            />
+          )}
         </button>
       </div>
     </div>
