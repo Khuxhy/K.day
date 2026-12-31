@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { parseDateKey, toDateKey } from '../lib/dateParser';
 import type { DayMeta, Task } from '../types';
 
@@ -17,7 +17,7 @@ interface MiniCalendarProps {
 const WEEKDAY_LABELS_MON = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const WEEKDAY_LABELS_SUN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-export function MiniCalendar({
+export const MiniCalendar = memo(function MiniCalendar({
   viewYear,
   viewMonth,
   selectedDate,
@@ -191,4 +191,4 @@ export function MiniCalendar({
       )}
     </div>
   );
-}
+});

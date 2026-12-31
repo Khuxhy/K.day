@@ -81,6 +81,10 @@ export default function App() {
   const dragDepthRef = useRef(0);
   const selectedDateRef = useRef(selectedDate);
   selectedDateRef.current = selectedDate;
+  const skipFirstSaveRef = useRef(true);
+  const latestDataRef = useRef(data);
+  latestDataRef.current = data;
+  const pendingSaveRef = useRef<number | null>(null);
   const undoTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -158,11 +162,46 @@ export default function App() {
     return () => mq.removeEventListener('change', apply);
   }, [allThemes, data.settings.themeId, data.settings.autoSystemTheme]);
 
-  // Persist changes
+  // Persist changes (skip unchanged initial load, debounce rapid writes, flush on hide/unload)
   useEffect(() => {
     if (!loaded) return;
-    saveAppData(data);
+    if (skipFirstSaveRef.current) {
+      skipFirstSaveRef.current = false;
+      return;
+    }
+    if (pendingSaveRef.current !== null) {
+      window.clearTimeout(pendingSaveRef.current);
+    }
+    pendingSaveRef.current = window.setTimeout(() => {
+      pendingSaveRef.current = null;
+      saveAppData(data);
+    }, 250);
+    return () => {
+      if (pendingSaveRef.current !== null) {
+        window.clearTimeout(pendingSaveRef.current);
+        pendingSaveRef.current = null;
+      }
+    };
   }, [data, loaded]);
+
+  useEffect(() => {
+    const flushPendingSave = () => {
+      if (pendingSaveRef.current !== null) {
+        window.clearTimeout(pendingSaveRef.current);
+        pendingSaveRef.current = null;
+        saveAppData(latestDataRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    };
+    window.addEventListener('beforeunload', flushPendingSave);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flushPendingSave);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // Escape closes modal, sticker picker, popover, or returns from settings
   useEffect(() => {
@@ -270,9 +309,18 @@ export default function App() {
     [data.tasks, todayKey],
   );
 
-  const selectedDone = selectedTasks.filter((t) => t.completed).length;
-  const selectedCarried = selectedTasks.filter((t) => !t.completed && t.carryCount > 0).length;
-  const parsedPreview = draft.trim() ? parseTaskInput(draft, selectedDate) : null;
+  const selectedDone = useMemo(
+    () => selectedTasks.filter((t) => t.completed).length,
+    [selectedTasks],
+  );
+  const selectedCarried = useMemo(
+    () => selectedTasks.filter((t) => !t.completed && t.carryCount > 0).length,
+    [selectedTasks],
+  );
+  const parsedPreview = useMemo(
+    () => (draft.trim() ? parseTaskInput(draft, selectedDate) : null),
+    [draft, selectedDate],
+  );
 
   const updateSettings = (patch: Partial<Settings>) => {
     setData((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -513,10 +561,14 @@ export default function App() {
     setViewMonth(d.getMonth());
   };
 
-  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  });
+  const monthLabel = useMemo(
+    () =>
+      new Date(viewYear, viewMonth, 1).toLocaleDateString(undefined, {
+        month: 'long',
+        year: 'numeric',
+      }),
+    [viewYear, viewMonth],
+  );
 
   const reloadCustomThemes = async () => {
     const extras = await loadCustomThemes();

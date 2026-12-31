@@ -63,21 +63,31 @@ fn open_external_url(url: String) -> Result<(), String> {
 #[tauri::command]
 fn update_tray_progress(
     #[allow(unused_variables)] app: AppHandle,
+    #[allow(unused_variables)] state: State<'_, AppState>,
     #[allow(unused_variables)] done: usize,
     #[allow(unused_variables)] total: usize,
     #[allow(unused_variables)] show_progress: bool,
 ) {
     #[cfg(not(mobile))]
-    if let Some(tray) = app.tray_by_id("kday-tray") {
-        let icon = tray_icon::render_tray_icon(done, total, show_progress);
-        let _ = tray.set_icon(Some(icon));
-        let tooltip = if total == 0 {
-            "k.day — Clear skies today".to_string()
-        } else {
-            let left = total.saturating_sub(done);
-            format!("k.day — {done}/{total} done ({left} left)")
-        };
-        let _ = tray.set_tooltip(Some(tooltip));
+    {
+        let next = (done, total, show_progress);
+        if let Ok(mut last) = state.last_tray_state.lock() {
+            if *last == Some(next) {
+                return;
+            }
+            *last = Some(next);
+        }
+        if let Some(tray) = app.tray_by_id("kday-tray") {
+            let icon = tray_icon::render_tray_icon(done, total, show_progress);
+            let _ = tray.set_icon(Some(icon));
+            let tooltip = if total == 0 {
+                "k.day — Clear skies today".to_string()
+            } else {
+                let left = total.saturating_sub(done);
+                format!("k.day — {done}/{total} done ({left} left)")
+            };
+            let _ = tray.set_tooltip(Some(tooltip));
+        }
     }
 }
 
@@ -131,6 +141,8 @@ pub fn run() {
             let initial_data = store::read_data(app.handle());
             app.manage(AppState {
                 data: Mutex::new(initial_data.clone()),
+                #[cfg(not(mobile))]
+                last_tray_state: Mutex::new(None),
             });
 
             #[cfg(not(mobile))]

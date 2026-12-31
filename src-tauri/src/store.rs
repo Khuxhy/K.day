@@ -6,6 +6,8 @@ use tauri::{AppHandle, Manager};
 
 pub struct AppState {
     pub data: Mutex<AppData>,
+    #[cfg(not(mobile))]
+    pub last_tray_state: Mutex<Option<(usize, usize, bool)>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
