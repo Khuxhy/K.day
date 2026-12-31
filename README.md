@@ -1,8 +1,23 @@
+<div align="center">
+
 # k.day
 
-A tiny, open-source, local-first **menu bar / system tray calendar and daily to-do app** for **macOS, Windows, Linux, and Android**. No Dock icon, no accounts, no cloud—just your day, tucked quietly at the top (macOS) or bottom-right (Windows/Linux) of your screen.
+**Tiny, local-first menu bar & system tray calendar + daily to-do app** — with **live AI session quota limits** (`Antigravity`, `Claude Code`, `Codex`, `Gemini CLI`, `Z.ai`) and **Bagira**, a floating **`BGRA 4K` animated cat companion**.
+
+No Dock icon. No accounts. No cloud. Just your day tucked quietly at the top (macOS) or bottom-right (Windows / Linux) of your screen — plus a standalone Android companion.
+
+<p>
+  <a href="https://github.com/Khuxhy/K.day/releases/latest"><img src="https://img.shields.io/github/v/release/Khuxhy/K.day?style=flat-square&label=release&color=111827" alt="Latest release" /></a>
+  <a href="https://github.com/Khuxhy/K.day/releases"><img src="https://img.shields.io/github/downloads/Khuxhy/K.day/total?style=flat-square&color=10b981" alt="Total downloads" /></a>
+  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-2563eb?style=flat-square" alt="Platforms" />
+  <img src="https://img.shields.io/badge/Tauri-v2-24C8D8?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
+  <img src="https://img.shields.io/badge/Rust-backend-CE422B?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
+  <a href="https://github.com/Khuxhy/K.day/stargazers"><img src="https://img.shields.io/github/stars/Khuxhy/K.day?style=flat-square&color=f59e0b" alt="GitHub stars" /></a>
+</p>
 
 ![k.day preview with Bagira in loaf mode](docs/preview.png)
+
+</div>
 
 ## Download
 
