@@ -46,6 +46,16 @@ fn open_themes_folder(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    store::open_url(&url)
+}
+
+#[tauri::command]
 fn update_tray_progress(
     #[allow(unused_variables)] app: AppHandle,
     #[allow(unused_variables)] done: usize,
@@ -108,6 +118,8 @@ pub fn run() {
             load_custom_themes,
             open_data_folder,
             open_themes_folder,
+            get_app_version,
+            open_external_url,
             update_tray_progress
         ])
         .setup(|#[allow(unused_variables)] app| {

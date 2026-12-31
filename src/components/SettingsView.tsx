@@ -1,6 +1,8 @@
-import { ArrowLeft, Cat, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, ArrowUpCircle, Cat, CheckCircle2, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
 import { isDesktopApp, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
+import { FALLBACK_APP_VERSION, checkForUpdates, openExternalUrl, type UpdateInfo } from '../lib/updater';
 import type { AppData, Settings, ThemeDefinition } from '../types';
 
 interface SettingsViewProps {
@@ -8,6 +10,9 @@ interface SettingsViewProps {
   themes: ThemeDefinition[];
   treats: number;
   data: AppData;
+  appVersion: string;
+  availableUpdate: UpdateInfo | null;
+  onUpdateFound: (info: UpdateInfo | null) => void;
   onChange: (patch: Partial<Settings>) => void;
   onImportData: (imported: AppData) => void;
   onReloadThemes: () => void;
@@ -19,12 +24,31 @@ export function SettingsView({
   themes,
   treats,
   data,
+  appVersion,
+  availableUpdate,
+  onUpdateFound,
   onChange,
   onImportData,
   onReloadThemes,
   onBack,
 }: SettingsViewProps) {
   const desktop = isDesktopApp();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<'idle' | 'up-to-date' | 'error'>('idle');
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateStatus('idle');
+    try {
+      const { update } = await checkForUpdates();
+      onUpdateFound(update);
+      if (!update) setUpdateStatus('up-to-date');
+    } catch {
+      setUpdateStatus('error');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -298,6 +322,71 @@ export function SettingsView({
                 </kbd>
               </div>
             </>
+          )}
+        </section>
+
+        {/* Updates (macOS, Windows & Android) */}
+        <section className="space-y-2 border-t border-border pt-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              Updates
+            </span>
+            <span className="text-[10.5px] text-muted">
+              v{appVersion || FALLBACK_APP_VERSION}
+            </span>
+          </div>
+
+          <label className="flex cursor-pointer items-center justify-between">
+            <span>Check for updates automatically</span>
+            <input
+              type="checkbox"
+              checked={settings.autoCheckUpdates ?? true}
+              onChange={(e) => onChange({ autoCheckUpdates: e.target.checked })}
+              className="accent-[var(--k-accent)]"
+            />
+          </label>
+
+          {availableUpdate ? (
+            <div className="rounded-lg border border-accent/40 bg-accent-soft p-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
+                  <ArrowUpCircle className="h-3.5 w-3.5" />
+                  v{availableUpdate.latestVersion} available
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openExternalUrl(availableUpdate.downloadUrl)}
+                  className="rounded-md bg-accent px-2 py-0.5 text-[10.5px] font-medium text-accent-fg transition hover:opacity-90"
+                >
+                  Download
+                </button>
+              </div>
+              {availableUpdate.assetName && (
+                <div className="mt-1 truncate text-[10px] text-muted">
+                  {availableUpdate.assetName}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleCheckUpdate}
+                disabled={checkingUpdate}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1.5 text-[11px] text-text transition hover:bg-surface-2 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 text-muted ${checkingUpdate ? 'animate-spin' : ''}`} />
+                {checkingUpdate ? 'Checking...' : 'Check for updates'}
+              </button>
+              {updateStatus === 'up-to-date' && (
+                <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-done">
+                  <CheckCircle2 className="h-3 w-3" /> Up to date
+                </span>
+              )}
+              {updateStatus === 'error' && (
+                <span className="shrink-0 text-[10.5px] text-danger">Offline / failed</span>
+              )}
+            </div>
           )}
         </section>
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
+import { ArrowUpCircle, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus, X } from 'lucide-react';
 import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
@@ -28,6 +28,7 @@ import {
   updateTrayProgress,
 } from './lib/storage';
 import { BUILTIN_THEMES, applyThemeToDocument, resolveTheme } from './lib/themes';
+import { FALLBACK_APP_VERSION, checkForUpdates, getAppVersion, openExternalUrl, type UpdateInfo } from './lib/updater';
 import { DEFAULT_SETTINGS, type AppData, type Settings, type Task, type ThemeDefinition } from './types';
 
 function makeId(): string {
@@ -57,6 +58,9 @@ export default function App() {
   const [checkPulse, setCheckPulse] = useState(0);
   const [undoState, setUndoState] = useState<{ task: Task; index: number } | null>(null);
   const [confirmFutureTask, setConfirmFutureTask] = useState<Task | null>(null);
+  const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const undoTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -72,16 +76,38 @@ export default function App() {
   // Load persisted data & custom themes
   useEffect(() => {
     let active = true;
-    Promise.all([loadAppData(), loadCustomThemes()]).then(([loadedData, extras]) => {
-      if (!active) return;
-      setData(loadedData);
-      setCustomThemes(extras);
-      setLoaded(true);
-    });
+    Promise.all([loadAppData(), loadCustomThemes(), getAppVersion()]).then(
+      ([loadedData, extras, version]) => {
+        if (!active) return;
+        setData(loadedData);
+        setCustomThemes(extras);
+        setAppVersion(version);
+        setLoaded(true);
+      },
+    );
     return () => {
       active = false;
     };
   }, []);
+
+  // Background check for updates (macOS, Windows, Android)
+  useEffect(() => {
+    if (!loaded || !(data.settings.autoCheckUpdates ?? true)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      checkForUpdates(controller.signal)
+        .then(({ update }) => {
+          if (update) setAvailableUpdate(update);
+        })
+        .catch(() => {
+          // Silently ignore offline / rate-limit errors on background check
+        });
+    }, 4000);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [loaded, data.settings.autoCheckUpdates]);
 
   // Keep todayKey fresh if app stays open across midnight
   useEffect(() => {
@@ -504,6 +530,12 @@ export default function App() {
           themes={allThemes}
           treats={data.petTreats ?? 0}
           data={data}
+          appVersion={appVersion}
+          availableUpdate={availableUpdate}
+          onUpdateFound={(info) => {
+            setAvailableUpdate(info);
+            if (info) setUpdateBannerDismissed(false);
+          }}
           onChange={updateSettings}
           onImportData={importData}
           onReloadThemes={reloadCustomThemes}
@@ -511,6 +543,33 @@ export default function App() {
         />
       ) : (
         <>
+          {/* Update available banner */}
+          {availableUpdate && !updateBannerDismissed && (
+            <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-lg border border-accent/35 bg-accent-soft px-2.5 py-1.5 text-[11px]">
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium text-accent">
+                <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">v{availableUpdate.latestVersion} available</span>
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openExternalUrl(availableUpdate.downloadUrl)}
+                  className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-fg transition hover:opacity-90"
+                >
+                  Update
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpdateBannerDismissed(true)}
+                  aria-label="Dismiss update notification"
+                  className="rounded p-0.5 text-muted transition hover:text-text"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Header */}
           <header className="flex items-center justify-between px-3 pb-1.5 pt-2.5">
             <div className="flex items-center gap-1">

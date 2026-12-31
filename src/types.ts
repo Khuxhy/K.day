@@ -38,6 +38,7 @@ export interface Settings {
   showTrayProgress: boolean;
   petEnabled: boolean;
   petStyle: PetStyle;
+  autoCheckUpdates?: boolean;
 }
 
 export interface AppData {
@@ -84,4 +85,5 @@ export const DEFAULT_SETTINGS: Settings = {
   showTrayProgress: true,
   petEnabled: true,
   petStyle: 'chibi',
+  autoCheckUpdates: true,
 };
