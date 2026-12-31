@@ -23,6 +23,7 @@ export interface DayMeta {
 }
 
 export type PetStyle = 'pixel' | 'chibi';
+export type FloatingPetMode = 'events' | 'always' | 'off';
 
 export interface Settings {
   themeId: string;
@@ -38,6 +39,7 @@ export interface Settings {
   showTrayProgress: boolean;
   petEnabled: boolean;
   petStyle: PetStyle;
+  floatingPetMode?: FloatingPetMode;
   autoCheckUpdates?: boolean;
 }
 
@@ -85,5 +87,6 @@ export const DEFAULT_SETTINGS: Settings = {
   showTrayProgress: true,
   petEnabled: true,
   petStyle: 'chibi',
+  floatingPetMode: 'events',
   autoCheckUpdates: true,
 };

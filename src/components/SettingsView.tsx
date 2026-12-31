@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowUpCircle, Cat, CheckCircle2, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
-import { isDesktopApp, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart } from '../lib/storage';
+import { isDesktopApp, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart, triggerFloatingPet } from '../lib/storage';
 import { FALLBACK_APP_VERSION, checkForUpdates, openExternalUrl, type UpdateInfo } from '../lib/updater';
-import type { AppData, Settings, ThemeDefinition } from '../types';
+import type { AppData, FloatingPetMode, Settings, ThemeDefinition } from '../types';
 
 interface SettingsViewProps {
   settings: Settings;
@@ -117,35 +117,71 @@ export function SettingsView({
           </div>
 
           {settings.petEnabled && (
-            <div className="grid grid-cols-2 gap-1.5">
-              {BAGIRA_STYLES.map((opt) => {
-                const selected = settings.petStyle === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onChange({ petStyle: opt.id })}
-                    aria-label={`Choose ${opt.label} Bagira style`}
-                    className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
-                      selected
-                        ? 'border-accent bg-accent-soft text-accent'
-                        : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
-                    }`}
-                  >
-                    <img
-                      src={opt.src}
-                      alt={opt.label}
-                      draggable={false}
-                      className="h-8 w-8 object-contain"
-                      style={{
-                        imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
-                      }}
-                    />
-                    <span className="text-[11px] font-medium">{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-1.5">
+                {BAGIRA_STYLES.map((opt) => {
+                  const selected = settings.petStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onChange({ petStyle: opt.id })}
+                      aria-label={`Choose ${opt.label} Bagira style`}
+                      className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
+                        selected
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
+                      }`}
+                    >
+                      <img
+                        src={opt.src}
+                        alt={opt.label}
+                        draggable={false}
+                        className="h-8 w-8 object-contain"
+                        style={{
+                          imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
+                        }}
+                      />
+                      <span className="text-[11px] font-medium">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {desktop && (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[10.5px] text-muted">Floating overlay</span>
+                  <div className="flex items-center gap-1">
+                    <div className="flex rounded-lg border border-border bg-bg p-0.5 text-[10px]">
+                      {(['events', 'always', 'off'] as FloatingPetMode[]).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => onChange({ floatingPetMode: m })}
+                          className={`rounded-md px-1.5 py-0.5 capitalize transition ${
+                            (settings.floatingPetMode ?? 'events') === m
+                              ? 'bg-accent font-medium text-accent-fg'
+                              : 'text-muted hover:text-text'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                    {(settings.floatingPetMode ?? 'events') !== 'off' && (
+                      <button
+                        type="button"
+                        onClick={() => triggerFloatingPet('hi my name is bagira :3', 'jump', 4500)}
+                        className="rounded-md border border-border bg-bg px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
+                        title="Preview floating Bagira"
+                      >
+                        Peek
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
 

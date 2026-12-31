@@ -1,3 +1,4 @@
+use crate::show_floating_pet;
 use crate::store::AppState;
 use chrono::Local;
 use std::collections::HashSet;
@@ -58,6 +59,19 @@ pub fn start_scheduler(app: AppHandle) {
                     .title("k.day — Your to-do for today")
                     .body(body)
                     .show();
+                if count == 0 {
+                    show_floating_pet(&app, "clear skies today! nap time -_-", "sleep", 6500);
+                } else {
+                    show_floating_pet(
+                        &app,
+                        &format!(
+                            "{count} task{} today :3",
+                            if count == 1 { "" } else { "s" }
+                        ),
+                        "sit",
+                        6500,
+                    );
+                }
             }
 
             // Evening sweep nudge
@@ -77,6 +91,15 @@ pub fn start_scheduler(app: AppHandle) {
                     .title("k.day — Evening sweep")
                     .body(body)
                     .show();
+                show_floating_pet(
+                    &app,
+                    &format!(
+                        "{count} task{} left — sweep? :3",
+                        if count == 1 { "" } else { "s" }
+                    ),
+                    "loaf",
+                    6500,
+                );
             }
 
             // Per-task timed reminders
@@ -90,6 +113,7 @@ pub fn start_scheduler(app: AppHandle) {
                         .title("k.day reminder")
                         .body(&task.title)
                         .show();
+                    show_floating_pet(&app, &format!("reminder: {}", task.title), "jump", 7500);
                 }
             }
 

@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, WindowEvent,
+    Emitter, LogicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 #[cfg(not(mobile))]
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -92,6 +92,142 @@ fn update_tray_progress(
 }
 
 #[cfg(not(mobile))]
+const PET_WIN_W: f64 = 240.0;
+#[cfg(not(mobile))]
+const PET_WIN_H: f64 = 110.0;
+
+#[cfg(not(mobile))]
+fn position_pet_window(app: &AppHandle, window: &tauri::WebviewWindow) {
+    let monitor = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten());
+    if let Some(m) = monitor {
+        let scale = m.scale_factor();
+        let pos = m.position();
+        let size = m.size();
+        let mx = pos.x as f64 / scale;
+        let my = pos.y as f64 / scale;
+        let mw = size.width as f64 / scale;
+        let mh = size.height as f64 / scale;
+        let x = (mx + mw - PET_WIN_W - 14.0).max(mx);
+        #[cfg(target_os = "macos")]
+        let y = my + 30.0;
+        #[cfg(not(target_os = "macos"))]
+        let y = (my + mh - PET_WIN_H - 54.0).max(my);
+        let _ = window.set_position(LogicalPosition::new(x, y));
+    }
+}
+
+#[cfg(not(mobile))]
+pub fn show_floating_pet(app: &AppHandle, message: &str, pose: &str, duration_ms: u64) {
+    let (pet_enabled, mode, style) = app
+        .state::<AppState>()
+        .data
+        .lock()
+        .map(|d| {
+            (
+                d.settings.pet_enabled,
+                d.settings.floating_pet_mode.clone(),
+                d.settings.pet_style.clone(),
+            )
+        })
+        .unwrap_or((true, "events".into(), "chibi".into()));
+
+    if !pet_enabled || mode == "off" {
+        return;
+    }
+
+    if let Some(window) = app.get_webview_window("pet") {
+        position_pet_window(app, &window);
+        let _ = window.show();
+        let _ = app.emit_to(
+            "pet",
+            "kday://pet-event",
+            serde_json::json!({
+                "message": message,
+                "pose": pose,
+                "durationMs": duration_ms,
+                "style": style,
+                "mode": mode,
+            }),
+        );
+    }
+}
+
+#[tauri::command]
+fn trigger_floating_pet(
+    #[allow(unused_variables)] app: AppHandle,
+    #[allow(unused_variables)] message: String,
+    #[allow(unused_variables)] pose: String,
+    #[allow(unused_variables)] duration_ms: u64,
+) {
+    #[cfg(not(mobile))]
+    show_floating_pet(&app, &message, &pose, duration_ms);
+}
+
+#[tauri::command]
+fn hide_floating_pet(#[allow(unused_variables)] app: AppHandle) {
+    #[cfg(not(mobile))]
+    {
+        let keep_visible = app
+            .state::<AppState>()
+            .data
+            .lock()
+            .map(|d| d.settings.pet_enabled && d.settings.floating_pet_mode == "always")
+            .unwrap_or(false);
+        if keep_visible {
+            return;
+        }
+        if let Some(window) = app.get_webview_window("pet") {
+            let _ = window.hide();
+        }
+    }
+}
+
+#[tauri::command]
+fn open_main_from_pet(#[allow(unused_variables)] app: AppHandle) {
+    #[cfg(not(mobile))]
+    {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.move_window(Position::TrayCenter);
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }
+}
+
+#[tauri::command]
+fn sync_floating_pet(
+    #[allow(unused_variables)] app: AppHandle,
+    #[allow(unused_variables)] mode: String,
+    #[allow(unused_variables)] pet_enabled: bool,
+    #[allow(unused_variables)] pet_style: String,
+) {
+    #[cfg(not(mobile))]
+    {
+        let _ = app.emit_to(
+            "pet",
+            "kday://pet-settings",
+            serde_json::json!({
+                "mode": mode,
+                "petEnabled": pet_enabled,
+                "style": pet_style,
+            }),
+        );
+        if let Some(window) = app.get_webview_window("pet") {
+            if pet_enabled && mode == "always" {
+                position_pet_window(&app, &window);
+                let _ = window.show();
+            } else if !pet_enabled || mode == "off" {
+                let _ = window.hide();
+            }
+        }
+    }
+}
+
+#[cfg(not(mobile))]
 fn toggle_popover(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         if window.is_visible().unwrap_or(false) {
@@ -135,7 +271,11 @@ pub fn run() {
             open_themes_folder,
             get_app_version,
             open_external_url,
-            update_tray_progress
+            update_tray_progress,
+            trigger_floating_pet,
+            hide_floating_pet,
+            open_main_from_pet,
+            sync_floating_pet
         ])
         .setup(|#[allow(unused_variables)] app| {
             let initial_data = store::read_data(app.handle());
@@ -189,6 +329,30 @@ pub fn run() {
                             let _ = win_clone.hide();
                         }
                     });
+                }
+
+                // Create independent floating Bagira overlay window (Windows & macOS)
+                let pet_window = WebviewWindowBuilder::new(
+                    app,
+                    "pet",
+                    WebviewUrl::App("index.html?mode=pet".into()),
+                )
+                .title("Bagira")
+                .inner_size(PET_WIN_W, PET_WIN_H)
+                .transparent(true)
+                .decorations(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .shadow(false)
+                .focused(false)
+                .visible(false)
+                .build()?;
+                position_pet_window(app.handle(), &pet_window);
+                if initial_data.settings.pet_enabled
+                    && initial_data.settings.floating_pet_mode == "always"
+                {
+                    let _ = pet_window.show();
                 }
 
                 // Register default global quick-add shortcut (ignore error if already bound)

@@ -3,7 +3,7 @@
   "identifier": "desktop",
   "description": "Desktop-only capabilities for k.day",
   "platforms": ["macOS", "windows", "linux"],
-  "windows": ["main"],
+  "windows": ["main", "pet"],
   "permissions": [
     "global-shortcut:default",
     "autostart:default",

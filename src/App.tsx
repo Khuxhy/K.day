@@ -25,6 +25,8 @@ import {
   loadAppData,
   loadCustomThemes,
   saveAppData,
+  syncFloatingPet,
+  triggerFloatingPet,
   updateTrayProgress,
 } from './lib/storage';
 import { BUILTIN_THEMES, applyThemeToDocument, resolveTheme } from './lib/themes';
@@ -94,6 +96,16 @@ export default function App() {
     };
   }, []);
 
+  // Keep desktop floating Bagira window synced with settings
+  useEffect(() => {
+    if (!loaded) return;
+    syncFloatingPet(
+      data.settings.floatingPetMode ?? 'events',
+      data.settings.petEnabled,
+      data.settings.petStyle,
+    );
+  }, [loaded, data.settings.floatingPetMode, data.settings.petEnabled, data.settings.petStyle]);
+
   // Background check for updates (macOS, Windows, Android)
   useEffect(() => {
     if (!loaded || !(data.settings.autoCheckUpdates ?? true)) return;
@@ -101,7 +113,10 @@ export default function App() {
     const timer = window.setTimeout(() => {
       checkForUpdates(controller.signal)
         .then(({ update }) => {
-          if (update) setAvailableUpdate(update);
+          if (update) {
+            setAvailableUpdate(update);
+            triggerFloatingPet(`k.day v${update.latestVersion} is out!`, 'jump', 6500);
+          }
         })
         .catch(() => {
           // Silently ignore offline / rate-limit errors on background check
@@ -345,6 +360,7 @@ export default function App() {
       if (allCleared && target.date === todayKey) {
         setConfettiKey((k) => k + 1);
         if (data.settings.soundEnabled) playAllDoneSound();
+        triggerFloatingPet('all done today! tuna time :D', 'jump', 6000);
       } else {
         setCheckPulse((k) => k + 1);
         if (data.settings.soundEnabled) playCheckSound();

@@ -41,6 +41,10 @@ fn default_pet_style() -> String {
     "chibi".into()
 }
 
+fn default_floating_pet_mode() -> String {
+    "events".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -59,6 +63,8 @@ pub struct Settings {
     pub pet_enabled: bool,
     #[serde(default = "default_pet_style")]
     pub pet_style: String,
+    #[serde(default = "default_floating_pet_mode")]
+    pub floating_pet_mode: String,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
 }
@@ -79,6 +85,7 @@ impl Default for Settings {
             show_tray_progress: true,
             pet_enabled: true,
             pet_style: "chibi".into(),
+            floating_pet_mode: "events".into(),
             auto_check_updates: true,
         }
     }
@@ -224,6 +231,7 @@ mod tests {
         assert!(s.auto_check_updates);
         assert!(s.pet_enabled);
         assert_eq!(s.pet_style, "chibi");
+        assert_eq!(s.floating_pet_mode, "events");
     }
 
     #[test]
@@ -263,6 +271,7 @@ mod tests {
         assert!(parsed.tasks[0].recurrence.is_none());
         assert!(parsed.settings.pet_enabled);
         assert_eq!(parsed.settings.pet_style, "chibi");
+        assert_eq!(parsed.settings.floating_pet_mode, "events");
         assert!(parsed.settings.auto_check_updates);
     }
 }

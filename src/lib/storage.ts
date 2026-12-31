@@ -206,3 +206,31 @@ export async function requestNotifyPermission(): Promise<boolean> {
     return false;
   }
 }
+
+export async function triggerFloatingPet(
+  message: string,
+  pose: 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch' = 'sit',
+  durationMs = 5500,
+): Promise<void> {
+  if (!isDesktopApp()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('trigger_floating_pet', { message, pose, durationMs });
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function syncFloatingPet(
+  mode: 'events' | 'always' | 'off',
+  petEnabled: boolean,
+  petStyle: 'pixel' | 'chibi',
+): Promise<void> {
+  if (!isDesktopApp()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('sync_floating_pet', { mode, petEnabled, petStyle });
+  } catch {
+    // Non-fatal
+  }
+}
