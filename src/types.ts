@@ -47,6 +47,10 @@ export interface Settings {
   floatingPetMode?: FloatingPetMode;
   floatingPetPos?: PetPosition | null;
   autoCheckUpdates?: boolean;
+  hydrationEnabled?: boolean;
+  hydrationIntervalMin?: number;
+  eyeCareEnabled?: boolean;
+  eyeCareIntervalMin?: number;
 }
 
 export interface AppData {
@@ -96,4 +100,8 @@ export const DEFAULT_SETTINGS: Settings = {
   floatingPetMode: 'events',
   floatingPetPos: null,
   autoCheckUpdates: true,
+  hydrationEnabled: true,
+  hydrationIntervalMin: 60,
+  eyeCareEnabled: true,
+  eyeCareIntervalMin: 20,
 };

@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { AppData, FloatingPetMode, PetStyle } from '../types';
 
-type FloatingPose = 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch';
+type FloatingPose = 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch' | 'drink' | 'watch';
 
 interface PetEventPayload {
   message?: string;
@@ -20,7 +20,15 @@ interface PetSettingsPayload {
   style?: PetStyle;
 }
 
-const VALID_POSES = new Set<FloatingPose>(['sit', 'loaf', 'sleep', 'jump', 'stretch']);
+const VALID_POSES = new Set<FloatingPose>([
+  'sit',
+  'loaf',
+  'sleep',
+  'jump',
+  'stretch',
+  'drink',
+  'watch',
+]);
 
 function normalizePose(raw?: string): FloatingPose {
   return raw && VALID_POSES.has(raw as FloatingPose) ? (raw as FloatingPose) : 'sit';
@@ -196,7 +204,13 @@ export function FloatingPet() {
             </span>
           )}
           <img
-            src={`/bagira/${style}/${pose}.png`}
+            src={`/bagira/${style}/${
+              style === 'pixel' && pose === 'drink'
+                ? 'loaf'
+                : style === 'pixel' && pose === 'watch'
+                  ? 'sit'
+                  : pose
+            }.png`}
             alt={`Bagira (${pose})`}
             draggable={false}
             className="bagira-breathe h-14 w-14 object-contain object-bottom"

@@ -2,7 +2,7 @@ use crate::show_floating_pet;
 use crate::store::AppState;
 use chrono::Local;
 use std::collections::HashSet;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
@@ -14,6 +14,8 @@ pub fn start_scheduler(app: AppHandle) {
     std::thread::spawn(move || {
         let mut fired: HashSet<String> = HashSet::new();
         let mut last_date = String::new();
+        let mut last_hydration = Instant::now();
+        let mut last_eye_care = Instant::now();
 
         loop {
             let now = Local::now();
@@ -114,6 +116,36 @@ pub fn start_scheduler(app: AppHandle) {
                         .body(&task.title)
                         .show();
                     show_floating_pet(&app, &format!("reminder: {}", task.title), "jump", 7500);
+                }
+            }
+
+            // Hydration reminder
+            if data.settings.hydration_enabled {
+                let mins = data.settings.hydration_interval_min.clamp(5, 360) as u64;
+                if last_hydration.elapsed() >= Duration::from_secs(mins * 60) {
+                    last_hydration = Instant::now();
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title("k.day — Hydration")
+                        .body("Time for a sip of water!")
+                        .show();
+                    show_floating_pet(&app, "sip some water pls :3", "drink", 6500);
+                }
+            }
+
+            // Eye care reminder (20-20-20 rule)
+            if data.settings.eye_care_enabled {
+                let mins = data.settings.eye_care_interval_min.clamp(5, 240) as u64;
+                if last_eye_care.elapsed() >= Duration::from_secs(mins * 60) {
+                    last_eye_care = Instant::now();
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title("k.day — Eye break")
+                        .body("Look 20ft away from your screen for 20 seconds.")
+                        .show();
+                    show_floating_pet(&app, "look away 20s — rest ur eyes ^_^", "watch", 6500);
                 }
             }
 

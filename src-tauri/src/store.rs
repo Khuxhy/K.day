@@ -45,6 +45,14 @@ fn default_floating_pet_mode() -> String {
     "events".into()
 }
 
+fn default_hydration_interval_min() -> u32 {
+    60
+}
+
+fn default_eye_care_interval_min() -> u32 {
+    20
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PetPosition {
     pub x: f64,
@@ -75,6 +83,14 @@ pub struct Settings {
     pub floating_pet_pos: Option<PetPosition>,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
+    #[serde(default = "default_true")]
+    pub hydration_enabled: bool,
+    #[serde(default = "default_hydration_interval_min")]
+    pub hydration_interval_min: u32,
+    #[serde(default = "default_true")]
+    pub eye_care_enabled: bool,
+    #[serde(default = "default_eye_care_interval_min")]
+    pub eye_care_interval_min: u32,
 }
 
 impl Default for Settings {
@@ -96,6 +112,10 @@ impl Default for Settings {
             floating_pet_mode: "events".into(),
             floating_pet_pos: None,
             auto_check_updates: true,
+            hydration_enabled: true,
+            hydration_interval_min: 60,
+            eye_care_enabled: true,
+            eye_care_interval_min: 20,
         }
     }
 }

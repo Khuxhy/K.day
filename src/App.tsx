@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpCircle, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus, Sparkles, X } from 'lucide-react';
 import { AiToolsView } from './components/AiToolsView';
+import { evaluateBatteryEvent } from './lib/petEvents';
 import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
@@ -64,6 +65,8 @@ export default function App() {
   const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+  const typingTimerRef = useRef<number | null>(null);
   const skipFirstSaveRef = useRef(true);
   const latestDataRef = useRef(data);
   latestDataRef.current = data;
@@ -138,10 +141,67 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Clean up undo toast timer on unmount
+  // Clean up undo/typing timers on unmount
   useEffect(() => {
     return () => {
       if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+    };
+  }, []);
+
+  // Battery events: full (100% charging) and power saving (<= 20% discharging)
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      getBattery?: () => Promise<{
+        level: number;
+        charging: boolean;
+        addEventListener: (name: string, fn: () => void) => void;
+        removeEventListener: (name: string, fn: () => void) => void;
+      }>;
+    };
+    if (typeof nav.getBattery !== 'function') return;
+
+    let battery: {
+      level: number;
+      charging: boolean;
+      addEventListener: (name: string, fn: () => void) => void;
+      removeEventListener: (name: string, fn: () => void) => void;
+    } | null = null;
+    let prevLevel: number | null = null;
+    let prevCharging: boolean | null = null;
+
+    const handleBatteryChange = () => {
+      if (!battery) return;
+      const reaction = evaluateBatteryEvent(
+        prevLevel,
+        prevCharging,
+        battery.level,
+        battery.charging,
+      );
+      prevLevel = battery.level;
+      prevCharging = battery.charging;
+      if (reaction) {
+        triggerFloatingPet(reaction.message, reaction.pose, reaction.durationMs);
+      }
+    };
+
+    nav
+      .getBattery()
+      .then((b) => {
+        battery = b;
+        prevLevel = b.level;
+        prevCharging = b.charging;
+        b.addEventListener('levelchange', handleBatteryChange);
+        b.addEventListener('chargingchange', handleBatteryChange);
+      })
+      .catch(() => {
+        // Unsupported or blocked
+      });
+
+    return () => {
+      if (!battery) return;
+      battery.removeEventListener('levelchange', handleBatteryChange);
+      battery.removeEventListener('chargingchange', handleBatteryChange);
     };
   }, []);
 
@@ -590,6 +650,7 @@ export default function App() {
           allDonePulse={confettiKey}
           isEmptyDay={selectedTasks.length === 0}
           hasLeftovers={selectedDate === todayKey && leftovers.length > 0}
+          isTyping={isTyping}
         />
       )}
 
@@ -811,7 +872,12 @@ export default function App() {
                 <input
                   ref={inputRef}
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => {
+                    setDraft(e.target.value);
+                    setIsTyping(e.target.value.length > 0);
+                    if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+                    typingTimerRef.current = window.setTimeout(() => setIsTyping(false), 1400);
+                  }}
                   placeholder='Add task... ("gym fri 7pm")'
                   className="w-full bg-transparent text-[12px] text-text placeholder:text-muted outline-none"
                 />

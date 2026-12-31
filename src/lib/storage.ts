@@ -209,7 +209,7 @@ export async function requestNotifyPermission(): Promise<boolean> {
 
 export async function triggerFloatingPet(
   message: string,
-  pose: 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch' = 'sit',
+  pose: 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch' | 'drink' | 'watch' = 'sit',
   durationMs = 5500,
 ): Promise<void> {
   if (!isDesktopApp()) return;

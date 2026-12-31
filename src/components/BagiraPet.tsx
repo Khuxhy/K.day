@@ -6,10 +6,11 @@ export const BAGIRA_STYLES: Array<{ id: PetStyle; label: string; src: string }> 
   { id: 'chibi', label: 'Chibi', src: '/bagira/chibi/sit.png' },
 ];
 
-type BagiraPose = 'sit' | 'walk1' | 'walk2' | 'jump' | 'stretch' | 'loaf' | 'sleep';
-type BagiraAction = 'sit' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'munch';
+type BagiraPose = 'sit' | 'walk1' | 'walk2' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'drink' | 'watch';
+type BagiraAction = 'sit' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'munch' | 'drink' | 'watch';
 
-const ALL_POSES: BagiraPose[] = ['sit', 'walk1', 'walk2', 'jump', 'stretch', 'loaf', 'sleep'];
+const BASE_POSES: BagiraPose[] = ['sit', 'walk1', 'walk2', 'jump', 'stretch', 'loaf', 'sleep'];
+const CHIBI_EXTRA_POSES: BagiraPose[] = ['drink', 'watch'];
 const preloadedStyles = new Set<PetStyle>();
 const PET_POS_KEY = 'kday-bagira-pos-v1';
 
@@ -26,6 +27,8 @@ interface BagiraPetProps {
   isEmptyDay: boolean;
   /** True when there are unfinished carried tasks */
   hasLeftovers: boolean;
+  /** True while the user is actively typing in quick-add */
+  isTyping?: boolean;
 }
 
 interface DialogueLine {
@@ -100,6 +103,7 @@ export function BagiraPet({
   allDonePulse,
   isEmptyDay,
   hasLeftovers,
+  isTyping = false,
 }: BagiraPetProps) {
   const baseAction = getBaseAction(isEmptyDay, hasLeftovers);
   const [eventAction, setEventAction] = useState<BagiraAction | null>(null);
@@ -143,7 +147,8 @@ export function BagiraPet({
   useEffect(() => {
     if (preloadedStyles.has(style)) return;
     preloadedStyles.add(style);
-    ALL_POSES.forEach((p) => {
+    const list = style === 'chibi' ? [...BASE_POSES, ...CHIBI_EXTRA_POSES] : BASE_POSES;
+    list.forEach((p) => {
       const img = new Image();
       img.src = `/bagira/${style}/${p}.png`;
     });
@@ -289,8 +294,8 @@ export function BagiraPet({
     }
   };
 
-  const activeAction = eventAction ?? baseAction;
-  const activePose: BagiraPose =
+  const activeAction: BagiraAction = eventAction ?? (isTyping ? 'watch' : baseAction);
+  const rawPose: BagiraPose =
     activeAction === 'jump'
       ? 'jump'
       : activeAction === 'stretch'
@@ -299,9 +304,21 @@ export function BagiraPet({
           ? 'loaf'
           : activeAction === 'sleep'
             ? 'sleep'
-            : activeAction === 'munch'
-              ? munchFrame
-              : 'sit';
+            : activeAction === 'drink'
+              ? 'drink'
+              : activeAction === 'watch'
+                ? 'watch'
+                : activeAction === 'munch'
+                  ? munchFrame
+                  : 'sit';
+  const activePose: BagiraPose =
+    style === 'pixel'
+      ? rawPose === 'drink'
+        ? 'loaf'
+        : rawPose === 'watch'
+          ? 'sit'
+          : rawPose
+      : rawPose;
 
   // Keep speech bubble smartly inside all 4 edges of the popover
   const bubbleSide =

@@ -232,6 +232,85 @@ export function SettingsView({
           </div>
         </section>
 
+        {/* Wellness Reminders (desktop floating Bagira + notifications) */}
+        {desktop && (
+          <section className="space-y-2 border-t border-border pt-3">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              Wellness
+            </span>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[12px] text-text">Hydration reminder</div>
+                <div className="text-[10px] text-muted">Every {settings.hydrationIntervalMin ?? 60} min</div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => triggerFloatingPet('sip some water pls :3', 'drink', 5500)}
+                  className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
+                >
+                  Test
+                </button>
+                <input
+                  type="number"
+                  min={5}
+                  max={360}
+                  value={settings.hydrationIntervalMin ?? 60}
+                  disabled={!(settings.hydrationEnabled ?? true)}
+                  onChange={(e) => {
+                    const v = Math.max(5, Math.min(360, Number(e.target.value) || 60));
+                    onChange({ hydrationIntervalMin: v });
+                  }}
+                  className="w-12 rounded border border-border bg-surface px-1.5 py-0.5 text-center text-[11px] text-text outline-none disabled:opacity-40"
+                />
+                <input
+                  type="checkbox"
+                  checked={settings.hydrationEnabled ?? true}
+                  onChange={(e) => onChange({ hydrationEnabled: e.target.checked })}
+                  className="accent-[var(--k-accent)]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[12px] text-text">Eye care (20-20-20)</div>
+                <div className="text-[10px] text-muted">Every {settings.eyeCareIntervalMin ?? 20} min</div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerFloatingPet('look away 20s — rest ur eyes ^_^', 'watch', 5500)
+                  }
+                  className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
+                >
+                  Test
+                </button>
+                <input
+                  type="number"
+                  min={5}
+                  max={240}
+                  value={settings.eyeCareIntervalMin ?? 20}
+                  disabled={!(settings.eyeCareEnabled ?? true)}
+                  onChange={(e) => {
+                    const v = Math.max(5, Math.min(240, Number(e.target.value) || 20));
+                    onChange({ eyeCareIntervalMin: v });
+                  }}
+                  className="w-12 rounded border border-border bg-surface px-1.5 py-0.5 text-center text-[11px] text-text outline-none disabled:opacity-40"
+                />
+                <input
+                  type="checkbox"
+                  checked={settings.eyeCareEnabled ?? true}
+                  onChange={(e) => onChange({ eyeCareEnabled: e.target.checked })}
+                  className="accent-[var(--k-accent)]"
+                />
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Notifications */}
         <section className="space-y-2 border-t border-border pt-3">
           <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
