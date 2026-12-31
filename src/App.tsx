@@ -421,10 +421,11 @@ export default function App() {
       if (allCleared && target.date === todayKey) {
         setConfettiKey((k) => k + 1);
         if (data.settings.soundEnabled) playAllDoneSound();
-        triggerFloatingPet('all done today! tuna time :D', 'jump', 6000);
+        triggerFloatingPet('all done today! tuna time :D', 'celebrate', 6000);
       } else {
         setCheckPulse((k) => k + 1);
         if (data.settings.soundEnabled) playCheckSound();
+        triggerFloatingPet('nom nom! +1 treat :3', 'snack', 3800);
       }
     }
   };
@@ -531,7 +532,11 @@ export default function App() {
 
   const importData = (imported: AppData) => {
     const mergedSettings = { ...DEFAULT_SETTINGS, ...(imported.settings ?? {}) };
-    if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
+    if (
+      mergedSettings.petStyle !== 'pixel' &&
+      mergedSettings.petStyle !== 'chibi' &&
+      mergedSettings.petStyle !== 'animated'
+    ) {
       mergedSettings.petStyle = 'chibi';
     }
     setData({

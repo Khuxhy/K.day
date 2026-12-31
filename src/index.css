@@ -224,3 +224,50 @@ textarea {
 .bagira-zzz {
   animation: bagira-zzz 2.4s ease-in-out infinite;
 }
+
+/* Procedural animated Bagira keyframes (inspired by Muelle) */
+@keyframes bagira-wag-anim {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes bagira-blink-anim {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+
+@keyframes bagira-paw-tap {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.2px); }
+}
+
+@keyframes bagira-bounce-anim {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-3px); }
+}
+
+@keyframes bagira-pulse-anim {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@keyframes bagira-float-mini-anim {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+}
+
+@keyframes bagira-bubble-anim {
+  0% { transform: translateY(0); opacity: 0.9; }
+  100% { transform: translateY(-2.4px); opacity: 0; }
+}
+
+.bagira-wag { animation: bagira-wag-anim 2.6s ease-in-out infinite; }
+.bagira-blink { animation: bagira-blink-anim 4.2s ease-in-out infinite; }
+.bagira-paw-l { animation: bagira-paw-tap 0.36s ease-in-out infinite; }
+.bagira-paw-r { animation: bagira-paw-tap 0.36s ease-in-out 0.18s infinite; }
+.bagira-bounce { animation: bagira-bounce-anim 0.7s ease-in-out infinite; }
+.bagira-pulse { animation: bagira-pulse-anim 1.3s ease-in-out infinite; }
+.bagira-code-pulse { animation: bagira-pulse-anim 1.8s ease-in-out infinite; }
+.bagira-float-mini { animation: bagira-float-mini-anim 1.6s ease-in-out infinite; }
+.bagira-bubble { animation: bagira-bubble-anim 1.4s ease-out infinite; }
+.bagira-bubble-delay { animation: bagira-bubble-anim 1.4s ease-out 0.7s infinite; }

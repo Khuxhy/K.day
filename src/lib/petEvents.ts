@@ -1,7 +1,22 @@
-export type FloatingPoseName = 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch' | 'drink' | 'watch';
+export type FloatingPoseName =
+  | 'sit'
+  | 'loaf'
+  | 'sleep'
+  | 'jump'
+  | 'stretch'
+  | 'drink'
+  | 'watch'
+  | 'coding'
+  | 'entertainment'
+  | 'meeting'
+  | 'charge'
+  | 'lowbat'
+  | 'celebrate'
+  | 'glasses'
+  | 'snack';
 
 export interface PetReaction {
-  kind: 'battery-full' | 'power-saving' | 'ai-threshold';
+  kind: 'battery-full' | 'plugged-in' | 'plugged-out' | 'power-saving' | 'ai-threshold';
   message: string;
   pose: FloatingPoseName;
   durationMs: number;
@@ -11,9 +26,11 @@ export const AI_THRESHOLDS = [50, 90, 100] as const;
 export type AiThreshold = (typeof AI_THRESHOLDS)[number];
 
 /**
- * Determine if a battery state transition should trigger a Bagira reaction.
- * - Full battery (100% while charging) triggers once on transition to full.
- * - Power saving (<= 20% while discharging) triggers once on transition to low.
+ * Determine if a battery/charger transition should trigger a Bagira reaction.
+ * - Full battery (99-100% while charging) triggers once on transition to full.
+ * - Plugged in (charging false -> true) triggers `charge`.
+ * - Power saving (<= 20% while discharging) triggers `lowbat`.
+ * - Plugged out (charging true -> false) triggers `lowbat` alternative.
  */
 export function evaluateBatteryEvent(
   prevLevel: number | null,
@@ -29,7 +46,7 @@ export function evaluateBatteryEvent(
     return {
       kind: 'battery-full',
       message: 'battery full! zoomies ready :D',
-      pose: 'jump',
+      pose: 'celebrate',
       durationMs: 6000,
     };
   }
@@ -40,8 +57,26 @@ export function evaluateBatteryEvent(
     return {
       kind: 'power-saving',
       message: 'power saving mode — plug in pls -_-',
-      pose: 'sleep',
+      pose: 'lowbat',
       durationMs: 6500,
+    };
+  }
+
+  if (prevCharging === false && charging) {
+    return {
+      kind: 'plugged-in',
+      message: 'plugged in! charging up :D',
+      pose: 'charge',
+      durationMs: 4500,
+    };
+  }
+
+  if (prevCharging === true && !charging) {
+    return {
+      kind: 'plugged-out',
+      message: 'unplugged — running on battery :3',
+      pose: 'lowbat',
+      durationMs: 4500,
     };
   }
 
@@ -95,7 +130,7 @@ export function evaluateAiUsageThreshold(
     reaction: {
       kind: 'ai-threshold',
       message: `${toolName} crossed 50% usage!`,
-      pose: 'sit',
+      pose: 'coding',
       durationMs: 5500,
     },
   };

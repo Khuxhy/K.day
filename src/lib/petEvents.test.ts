@@ -6,20 +6,31 @@ import {
 } from './petEvents';
 
 describe('evaluateBatteryEvent', () => {
-  it('fires battery-full when transitioning to 100% charging', () => {
+  it('fires battery-full with celebrate pose when transitioning to 100% charging', () => {
     const res = evaluateBatteryEvent(0.95, true, 1.0, true);
     expect(res?.kind).toBe('battery-full');
-    expect(res?.pose).toBe('jump');
+    expect(res?.pose).toBe('celebrate');
   });
 
   it('does not repeat battery-full if already full', () => {
     expect(evaluateBatteryEvent(1.0, true, 1.0, true)).toBeNull();
   });
 
-  it('fires power-saving when dropping to <=20% while discharging', () => {
+  it('fires plugged-in and plugged-out transitions', () => {
+    expect(evaluateBatteryEvent(0.55, false, 0.55, true)).toMatchObject({
+      kind: 'plugged-in',
+      pose: 'charge',
+    });
+    expect(evaluateBatteryEvent(0.55, true, 0.55, false)).toMatchObject({
+      kind: 'plugged-out',
+      pose: 'lowbat',
+    });
+  });
+
+  it('fires power-saving with lowbat pose when dropping to <=20% while discharging', () => {
     const res = evaluateBatteryEvent(0.25, false, 0.2, false);
     expect(res?.kind).toBe('power-saving');
-    expect(res?.pose).toBe('sleep');
+    expect(res?.pose).toBe('lowbat');
   });
 
   it('does not fire power-saving while plugged in or on repeated low polls', () => {
@@ -37,14 +48,15 @@ describe('evaluateBatteryEvent', () => {
 describe('evaluateAiUsageThreshold', () => {
   it('returns null below 50% or for invalid numbers', () => {
     const seen = new Set<AiThreshold>();
-    expect(evaluateAiUsageThreshold('Claude Code', 49.9, seen)).toBeNull();
-    expect(evaluateAiUsageThreshold('Claude Code', Number.NaN, seen)).toBeNull();
+    expect(evaluateAiUsageThreshold('Claude', 49.9, seen)).toBeNull();
+    expect(evaluateAiUsageThreshold('Claude', Number.NaN, seen)).toBeNull();
   });
 
   it('fires 50%, 90%, and 100% once each in order', () => {
     const seen = new Set<AiThreshold>();
     const r50 = evaluateAiUsageThreshold('Codex', 52, seen);
     expect(r50?.threshold).toBe(50);
+    expect(r50?.reaction.pose).toBe('coding');
     seen.add(50);
     expect(evaluateAiUsageThreshold('Codex', 60, seen)).toBeNull();
 
@@ -63,7 +75,7 @@ describe('evaluateAiUsageThreshold', () => {
 
   it('jumps directly to highest newly crossed threshold', () => {
     const seen = new Set<AiThreshold>();
-    const res = evaluateAiUsageThreshold('Cursor', 94, seen);
+    const res = evaluateAiUsageThreshold('Antigravity', 94, seen);
     expect(res?.threshold).toBe(90);
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowUpCircle, Cat, CheckCircle2, Download, FolderOpen, Palette, RefreshCw, Upload } from 'lucide-react';
 import { BAGIRA_STYLES } from './BagiraPet';
+import { BagiraAnimated } from './BagiraAnimated';
 import { isDesktopApp, openDataFolder, openThemesFolder, requestNotifyPermission, syncAutostart, triggerFloatingPet } from '../lib/storage';
 import { FALLBACK_APP_VERSION, checkForUpdates, openExternalUrl, type UpdateInfo } from '../lib/updater';
 import type { AppData, FloatingPetMode, Settings, ThemeDefinition } from '../types';
@@ -118,7 +119,7 @@ export function SettingsView({
 
           {settings.petEnabled && (
             <>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {BAGIRA_STYLES.map((opt) => {
                   const selected = settings.petStyle === opt.id;
                   return (
@@ -127,22 +128,26 @@ export function SettingsView({
                       type="button"
                       onClick={() => onChange({ petStyle: opt.id })}
                       aria-label={`Choose ${opt.label} Bagira style`}
-                      className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-1.5 transition ${
+                      className={`flex flex-col items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1.5 transition ${
                         selected
                           ? 'border-accent bg-accent-soft text-accent'
                           : 'border-border bg-bg text-muted hover:bg-surface-2 hover:text-text'
                       }`}
                     >
-                      <img
-                        src={opt.src}
-                        alt={opt.label}
-                        draggable={false}
-                        className="h-8 w-8 object-contain"
-                        style={{
-                          imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
-                        }}
-                      />
-                      <span className="text-[11px] font-medium">{opt.label}</span>
+                      {opt.id === 'animated' ? (
+                        <BagiraAnimated pose="coding" size={30} />
+                      ) : (
+                        <img
+                          src={opt.src}
+                          alt={opt.label}
+                          draggable={false}
+                          className="h-7 w-7 object-contain"
+                          style={{
+                            imageRendering: opt.id === 'pixel' ? 'pixelated' : 'auto',
+                          }}
+                        />
+                      )}
+                      <span className="text-[10px] font-medium">{opt.label}</span>
                     </button>
                   );
                 })}
@@ -282,7 +287,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() =>
-                    triggerFloatingPet('look away 20s — rest ur eyes ^_^', 'watch', 5500)
+                    triggerFloatingPet('look away 20s — rest ur eyes ^_^', 'glasses', 5500)
                   }
                   className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] text-text transition hover:bg-surface-2"
                 >

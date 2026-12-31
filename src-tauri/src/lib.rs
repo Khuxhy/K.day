@@ -1,4 +1,6 @@
 #[cfg(not(mobile))]
+mod active_app;
+#[cfg(not(mobile))]
 mod ai_usage;
 #[cfg(not(mobile))]
 mod scheduler;
@@ -148,10 +150,10 @@ fn save_floating_pet_position(
 }
 
 #[tauri::command]
-fn get_ai_tools_status() -> Vec<serde_json::Value> {
+fn get_ai_tools_status(#[allow(unused_variables)] force: Option<bool>) -> Vec<serde_json::Value> {
     #[cfg(not(mobile))]
     {
-        return ai_usage::scan_ai_tools()
+        return ai_usage::fetch_active_quotas(force.unwrap_or(false))
             .into_iter()
             .filter_map(|item| serde_json::to_value(item).ok())
             .collect();
@@ -404,8 +406,9 @@ pub fn run() {
                     .global_shortcut()
                     .register(initial_data.settings.global_shortcut.as_str());
 
-                // Start background notification scheduler
+                // Start background notification scheduler & active app watcher
                 scheduler::start_scheduler(app.handle().clone());
+                active_app::start_watcher(app.handle().clone());
             }
 
             Ok(())

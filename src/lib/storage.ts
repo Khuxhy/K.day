@@ -91,7 +91,11 @@ function normalizeData(raw: Partial<AppData> | null | undefined): AppData {
     return createSeedData();
   }
   const mergedSettings = { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) };
-  if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
+  if (
+    mergedSettings.petStyle !== 'pixel' &&
+    mergedSettings.petStyle !== 'chibi' &&
+    mergedSettings.petStyle !== 'animated'
+  ) {
     mergedSettings.petStyle = 'chibi';
   }
   return {
@@ -209,7 +213,22 @@ export async function requestNotifyPermission(): Promise<boolean> {
 
 export async function triggerFloatingPet(
   message: string,
-  pose: 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch' | 'drink' | 'watch' = 'sit',
+  pose:
+    | 'sit'
+    | 'loaf'
+    | 'sleep'
+    | 'jump'
+    | 'stretch'
+    | 'drink'
+    | 'watch'
+    | 'coding'
+    | 'entertainment'
+    | 'meeting'
+    | 'charge'
+    | 'lowbat'
+    | 'celebrate'
+    | 'glasses'
+    | 'snack' = 'sit',
   durationMs = 5500,
 ): Promise<void> {
   if (!isDesktopApp()) return;
@@ -224,7 +243,7 @@ export async function triggerFloatingPet(
 export async function syncFloatingPet(
   mode: 'events' | 'always' | 'off',
   petEnabled: boolean,
-  petStyle: 'pixel' | 'chibi',
+  petStyle: 'pixel' | 'chibi' | 'animated',
 ): Promise<void> {
   if (!isDesktopApp()) return;
   try {

@@ -2,65 +2,60 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, RefreshCw, Sparkles } from 'lucide-react';
 import { isDesktopApp } from '../lib/storage';
 
-export interface AiToolStatus {
-  id: string;
-  name: string;
-  detected: boolean;
-  signedIn: boolean;
-  statusLabel: string;
-  detail: string;
-  lastActiveMs: number | null;
+export interface QuotaWindow {
+  title: string;
+  minutes: number;
+  usedPercent: number;
+  leftPercent: number;
+  resetsText: string | null;
 }
 
-const PREVIEW_TOOLS: AiToolStatus[] = [
+export interface ActiveAiQuota {
+  id: string;
+  name: string;
+  windows: QuotaWindow[];
+}
+
+const PREVIEW_QUOTAS: ActiveAiQuota[] = [
   {
     id: 'claude',
-    name: 'Claude Code',
-    detected: true,
-    signedIn: true,
-    statusLabel: 'Connected',
-    detail: '2h ago',
-    lastActiveMs: null,
+    name: 'Claude',
+    windows: [
+      { title: '5 h', minutes: 300, usedPercent: 38, leftPercent: 62, resetsText: '23:55' },
+      { title: '7 d', minutes: 10080, usedPercent: 64, leftPercent: 36, resetsText: '04/01 12:00' },
+    ],
   },
 ];
 
-function formatRelativeTime(ms: number | null): string | null {
-  if (!ms) return null;
-  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  if (diffSec < 60) return 'now';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
-  return `${Math.floor(diffSec / 86400)}d`;
+function barColor(usedPercent: number): string {
+  if (usedPercent >= 90) return 'bg-danger';
+  if (usedPercent >= 50) return 'bg-carry';
+  return 'bg-done';
 }
 
 export function AiToolsView({ onBack }: { onBack: () => void }) {
-  const [tools, setTools] = useState<AiToolStatus[]>([]);
+  const [quotas, setQuotas] = useState<ActiveAiQuota[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (force = false) => {
     setLoading(true);
     try {
       if (!isDesktopApp()) {
-        setTools(PREVIEW_TOOLS);
+        setQuotas(PREVIEW_QUOTAS);
         return;
       }
       const { invoke } = await import('@tauri-apps/api/core');
-      const items = await invoke<AiToolStatus[]>('get_ai_tools_status');
-      // Only show tools actually detected/used on this machine (like Muelle)
-      setTools(
-        items
-          .filter((t) => t.detected)
-          .sort((a, b) => (b.lastActiveMs ?? 0) - (a.lastActiveMs ?? 0)),
-      );
+      const items = await invoke<ActiveAiQuota[]>('get_ai_tools_status', { force });
+      setQuotas(items);
     } catch {
-      setTools([]);
+      setQuotas([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refresh();
+    refresh(false);
   }, [refresh]);
 
   return (
@@ -77,62 +72,55 @@ export function AiToolsView({ onBack }: { onBack: () => void }) {
           </button>
           <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-text">
             <Sparkles className="h-3.5 w-3.5 text-accent" />
-            AI Tools
+            AI Usage
           </span>
         </div>
 
         <button
           type="button"
-          onClick={refresh}
+          onClick={() => refresh(true)}
           disabled={loading}
-          aria-label="Refresh AI tools"
+          aria-label="Refresh AI usage"
           className="rounded-lg p-1 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
-      <div className="k-scroll flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
-        {!loading && tools.length === 0 ? (
+      <div className="k-scroll flex-1 space-y-2 overflow-y-auto px-3 py-3">
+        {!loading && quotas.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center text-[11.5px] text-muted">
-            No active AI tools detected
+            No active AI session limits right now
           </div>
         ) : (
-          tools.map((tool) => {
-            const lastActive = formatRelativeTime(tool.lastActiveMs);
-            return (
-              <div
-                key={tool.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-2.5 py-2"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      tool.signedIn ? 'bg-done' : 'bg-carry'
-                    }`}
-                  />
-                  <span className="truncate text-[12px] font-medium text-text">
-                    {tool.name}
-                  </span>
-                </div>
+          quotas.map((provider) => (
+            <div
+              key={provider.id}
+              className="space-y-2 rounded-xl border border-border bg-surface px-3 py-2.5"
+            >
+              <div className="text-[12.5px] font-semibold text-text">{provider.name}</div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  {lastActive && (
-                    <span className="text-[10.5px] text-muted">{lastActive}</span>
-                  )}
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
-                      tool.signedIn
-                        ? 'bg-done/15 text-done'
-                        : 'bg-carry/15 text-carry'
-                    }`}
-                  >
-                    {tool.statusLabel}
-                  </span>
-                </div>
+              <div className="space-y-2">
+                {provider.windows.map((w) => (
+                  <div key={`${provider.id}-${w.title}`} className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                      <span className="font-medium text-text">{w.title}</span>
+                      <span className="text-muted">
+                        <span className="font-semibold text-text">{w.leftPercent}% left</span>
+                        {w.resetsText ? ` · resets ${w.resetsText}` : ''}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${barColor(w.usedPercent)}`}
+                        style={{ width: `${Math.max(2, w.usedPercent)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-            );
-          })
+            </div>
+          ))
         )}
       </div>
     </div>

@@ -145,7 +145,7 @@ pub fn start_scheduler(app: AppHandle) {
                         .title("k.day — Eye break")
                         .body("Look 20ft away from your screen for 20 seconds.")
                         .show();
-                    show_floating_pet(&app, "look away 20s — rest ur eyes ^_^", "watch", 6500);
+                    show_floating_pet(&app, "look away 20s — rest ur eyes ^_^", "glasses", 6500);
                 }
             }
 
