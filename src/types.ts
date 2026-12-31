@@ -25,6 +25,11 @@ export interface DayMeta {
 export type PetStyle = 'pixel' | 'chibi';
 export type FloatingPetMode = 'events' | 'always' | 'off';
 
+export interface PetPosition {
+  x: number;
+  y: number;
+}
+
 export interface Settings {
   themeId: string;
   autoSystemTheme: boolean;
@@ -40,6 +45,7 @@ export interface Settings {
   petEnabled: boolean;
   petStyle: PetStyle;
   floatingPetMode?: FloatingPetMode;
+  floatingPetPos?: PetPosition | null;
   autoCheckUpdates?: boolean;
 }
 
@@ -88,5 +94,6 @@ export const DEFAULT_SETTINGS: Settings = {
   petEnabled: true,
   petStyle: 'chibi',
   floatingPetMode: 'events',
+  floatingPetPos: null,
   autoCheckUpdates: true,
 };

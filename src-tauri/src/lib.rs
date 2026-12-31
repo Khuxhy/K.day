@@ -1,4 +1,6 @@
 #[cfg(not(mobile))]
+mod ai_usage;
+#[cfg(not(mobile))]
 mod scheduler;
 mod store;
 #[cfg(not(mobile))]
@@ -98,6 +100,12 @@ const PET_WIN_H: f64 = 110.0;
 
 #[cfg(not(mobile))]
 fn position_pet_window(app: &AppHandle, window: &tauri::WebviewWindow) {
+    if let Ok(guard) = app.state::<AppState>().data.lock() {
+        if let Some(saved) = &guard.settings.floating_pet_pos {
+            let _ = window.set_position(LogicalPosition::new(saved.x, saved.y));
+            return;
+        }
+    }
     let monitor = app
         .primary_monitor()
         .ok()
@@ -117,6 +125,40 @@ fn position_pet_window(app: &AppHandle, window: &tauri::WebviewWindow) {
         #[cfg(not(target_os = "macos"))]
         let y = (my + mh - PET_WIN_H - 54.0).max(my);
         let _ = window.set_position(LogicalPosition::new(x, y));
+    }
+}
+
+#[tauri::command]
+fn save_floating_pet_position(
+    #[allow(unused_variables)] app: AppHandle,
+    #[allow(unused_variables)] state: State<'_, AppState>,
+    #[allow(unused_variables)] x: f64,
+    #[allow(unused_variables)] y: f64,
+) -> Result<(), String> {
+    #[cfg(not(mobile))]
+    {
+        let snapshot = {
+            let mut cached = state.data.lock().map_err(|e| e.to_string())?;
+            cached.settings.floating_pet_pos = Some(store::PetPosition { x, y });
+            cached.clone()
+        };
+        store::write_data(&app, &snapshot)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn get_ai_tools_status() -> Vec<serde_json::Value> {
+    #[cfg(not(mobile))]
+    {
+        return ai_usage::scan_ai_tools()
+            .into_iter()
+            .filter_map(|item| serde_json::to_value(item).ok())
+            .collect();
+    }
+    #[cfg(mobile)]
+    {
+        vec![]
     }
 }
 
@@ -275,7 +317,9 @@ pub fn run() {
             trigger_floating_pet,
             hide_floating_pet,
             open_main_from_pet,
-            sync_floating_pet
+            sync_floating_pet,
+            save_floating_pet_position,
+            get_ai_tools_status
         ])
         .setup(|#[allow(unused_variables)] app| {
             let initial_data = store::read_data(app.handle());

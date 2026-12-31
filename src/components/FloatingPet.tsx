@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { AppData, FloatingPetMode, PetStyle } from '../types';
 
 type FloatingPose = 'sit' | 'loaf' | 'sleep' | 'jump' | 'stretch';
@@ -25,14 +26,6 @@ function normalizePose(raw?: string): FloatingPose {
   return raw && VALID_POSES.has(raw as FloatingPose) ? (raw as FloatingPose) : 'sit';
 }
 
-const IDLE_POSES: FloatingPose[] = ['loaf', 'sit', 'sleep', 'stretch'];
-const TAP_LINES = [
-  'hi my name is bagira :3',
-  'click me to open k.day!',
-  'prrr... u got this :)',
-  'big stretch!! ^_^',
-];
-
 export function FloatingPet() {
   const [style, setStyle] = useState<PetStyle>('chibi');
   const [mode, setMode] = useState<FloatingPetMode>('events');
@@ -45,6 +38,8 @@ export function FloatingPet() {
 
   const hideTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const draggedRef = useRef(false);
 
   const clearTimers = () => {
     if (hideTimerRef.current !== null) {
@@ -69,7 +64,7 @@ export function FloatingPet() {
           setMode(s.floatingPetMode);
           if (s.petEnabled && s.floatingPetMode === 'always') {
             setVisible(true);
-            setPose('loaf');
+            setPose('sit');
           }
         }
       })
@@ -78,7 +73,7 @@ export function FloatingPet() {
       });
   }, []);
 
-  // Listen to backend pet events & setting updates
+  // Listen to backend pet events & setting updates (event-driven, no random switching!)
   useEffect(() => {
     let unlistenEvent: (() => void) | undefined;
     let unlistenSettings: (() => void) | undefined;
@@ -95,6 +90,9 @@ export function FloatingPet() {
       const duration = Math.max(2000, Math.min(15000, p.durationMs ?? 5500));
       bubbleTimerRef.current = window.setTimeout(() => {
         setMessage(null);
+        if ((p.mode ?? modeRef.current) === 'always') {
+          setPose('sit');
+        }
       }, duration);
 
       if ((p.mode ?? modeRef.current) !== 'always') {
@@ -115,7 +113,7 @@ export function FloatingPet() {
         if (p.petEnabled && p.mode === 'always') {
           clearTimers();
           setVisible(true);
-          setPose('loaf');
+          setPose('sit');
         } else if (!p.petEnabled || p.mode === 'off') {
           clearTimers();
           setMessage(null);
@@ -133,25 +131,41 @@ export function FloatingPet() {
     };
   }, []);
 
-  // Gentle idle pose changes when always visible
-  useEffect(() => {
-    if (mode !== 'always' || !visible) return;
-    const id = window.setInterval(() => {
-      setPose((prev) => {
-        const pool = IDLE_POSES.filter((p) => p !== prev);
-        return pool[Math.floor(Math.random() * pool.length)] ?? 'loaf';
-      });
-    }, 8000);
-    return () => window.clearInterval(id);
-  }, [mode, visible]);
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    dragStartRef.current = { x: e.screenX, y: e.screenY };
+    draggedRef.current = false;
+  };
 
-  const handleClick = () => {
-    if (mode === 'always' && !message && Math.random() < 0.35) {
-      setMessage(TAP_LINES[Math.floor(Math.random() * TAP_LINES.length)]);
-      if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
-      bubbleTimerRef.current = window.setTimeout(() => setMessage(null), 2600);
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const start = dragStartRef.current;
+    if (!start || draggedRef.current) return;
+    if (Math.hypot(e.screenX - start.x, e.screenY - start.y) >= 5) {
+      draggedRef.current = true;
+      dragStartRef.current = null;
+      getCurrentWindow()
+        .startDragging()
+        .then(async () => {
+          const pos = await getCurrentWindow().outerPosition();
+          const scale = await getCurrentWindow().scaleFactor();
+          await invoke('save_floating_pet_position', {
+            x: pos.x / scale,
+            y: pos.y / scale,
+          });
+        })
+        .catch(() => {
+          // Non-fatal
+        });
     }
-    invoke('open_main_from_pet').catch(() => {});
+  };
+
+  const handlePointerUp = () => {
+    const wasDrag = draggedRef.current;
+    dragStartRef.current = null;
+    draggedRef.current = false;
+    if (!wasDrag) {
+      invoke('open_main_from_pet').catch(() => {});
+    }
   };
 
   return (
@@ -169,10 +183,12 @@ export function FloatingPet() {
 
         <button
           type="button"
-          onClick={handleClick}
-          aria-label="Bagira — click to open k.day"
-          title="Open k.day"
-          className="relative flex h-14 w-14 shrink-0 cursor-pointer items-end justify-center bg-transparent p-0 outline-none"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          aria-label="Bagira — click to open k.day or drag to move"
+          title="Click to open k.day · Drag to move"
+          className="relative flex h-14 w-14 shrink-0 cursor-grab items-end justify-center bg-transparent p-0 outline-none active:cursor-grabbing"
         >
           {pose === 'sleep' && !message && (
             <span className="bagira-zzz pointer-events-none absolute -top-0.5 right-0 text-[10px] font-semibold text-muted">

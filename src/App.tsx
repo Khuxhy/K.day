@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpCircle, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus, X } from 'lucide-react';
+import { ArrowUpCircle, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus, Sparkles, X } from 'lucide-react';
+import { AiToolsView } from './components/AiToolsView';
 import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
@@ -52,7 +53,7 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(() => getTodayKey());
   const [viewMonth, setViewMonth] = useState(() => new Date().getMonth());
   const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
-  const [view, setView] = useState<'main' | 'settings'>('main');
+  const [view, setView] = useState<'main' | 'settings' | 'ai'>('main');
   const [draft, setDraft] = useState('');
   const [sweepExpanded, setSweepExpanded] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
@@ -206,7 +207,7 @@ export default function App() {
         setConfirmFutureTask(null);
       } else if (stickerOpen) {
         setStickerOpen(false);
-      } else if (view === 'settings') {
+      } else if (view === 'settings' || view === 'ai') {
         setView('main');
       } else {
         hideWindow();
@@ -592,7 +593,9 @@ export default function App() {
         />
       )}
 
-      {view === 'settings' ? (
+      {view === 'ai' ? (
+        <AiToolsView onBack={() => setView('main')} />
+      ) : view === 'settings' ? (
         <SettingsView
           settings={data.settings}
           themes={allThemes}
@@ -672,6 +675,15 @@ export default function App() {
                   Today
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setView('ai')}
+                title="AI Tools"
+                className="rounded-md p-1 text-muted transition hover:bg-surface-2 hover:text-text"
+                aria-label="AI Tools"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setView('settings')}

@@ -5,6 +5,9 @@
   "platforms": ["macOS", "windows", "linux"],
   "windows": ["main", "pet"],
   "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-outer-position",
+    "core:window:allow-set-position",
     "global-shortcut:default",
     "autostart:default",
     "positioner:default"

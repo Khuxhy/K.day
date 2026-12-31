@@ -46,6 +46,12 @@ fn default_floating_pet_mode() -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PetPosition {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub theme_id: String,
@@ -65,6 +71,8 @@ pub struct Settings {
     pub pet_style: String,
     #[serde(default = "default_floating_pet_mode")]
     pub floating_pet_mode: String,
+    #[serde(default)]
+    pub floating_pet_pos: Option<PetPosition>,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
 }
@@ -86,6 +94,7 @@ impl Default for Settings {
             pet_enabled: true,
             pet_style: "chibi".into(),
             floating_pet_mode: "events".into(),
+            floating_pet_pos: None,
             auto_check_updates: true,
         }
     }
