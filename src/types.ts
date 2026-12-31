@@ -22,7 +22,13 @@ export interface DayMeta {
   sticker?: string;
 }
 
-export type PetStyle = 'pixel' | 'chibi';
+export type PetStyle = 'pixel' | 'chibi' | 'buffer';
+export type FloatingPetMode = 'events' | 'always' | 'off';
+
+export interface PetPosition {
+  x: number;
+  y: number;
+}
 
 export interface Settings {
   themeId: string;
@@ -38,6 +44,14 @@ export interface Settings {
   showTrayProgress: boolean;
   petEnabled: boolean;
   petStyle: PetStyle;
+  floatingPetMode?: FloatingPetMode;
+  floatingPetPos?: PetPosition | null;
+  petMessageDurationSec?: number;
+  autoCheckUpdates?: boolean;
+  hydrationEnabled?: boolean;
+  hydrationIntervalMin?: number;
+  eyeCareEnabled?: boolean;
+  eyeCareIntervalMin?: number;
 }
 
 export interface AppData {
@@ -84,4 +98,12 @@ export const DEFAULT_SETTINGS: Settings = {
   showTrayProgress: true,
   petEnabled: true,
   petStyle: 'chibi',
+  floatingPetMode: 'events',
+  floatingPetPos: null,
+  petMessageDurationSec: 4,
+  autoCheckUpdates: true,
+  hydrationEnabled: true,
+  hydrationIntervalMin: 60,
+  eyeCareEnabled: true,
+  eyeCareIntervalMin: 20,
 };

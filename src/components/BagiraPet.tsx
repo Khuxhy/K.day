@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
+import { BagiraCanvas } from './BagiraCanvas';
+import type { FloatingPoseName } from '../lib/petEvents';
 import type { PetStyle } from '../types';
 
 export const BAGIRA_STYLES: Array<{ id: PetStyle; label: string; src: string }> = [
+  { id: 'buffer', label: 'BGRA 4K', src: '' },
   { id: 'pixel', label: 'Pixel', src: '/bagira/pixel/sit.png' },
   { id: 'chibi', label: 'Chibi', src: '/bagira/chibi/sit.png' },
 ];
 
-type BagiraPose = 'sit' | 'walk1' | 'walk2' | 'jump' | 'stretch' | 'loaf' | 'sleep';
-type BagiraAction = 'sit' | 'walk' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'munch';
+type BagiraPose = 'sit' | 'walk1' | 'walk2' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'drink' | 'watch';
+type BagiraAction = 'sit' | 'jump' | 'stretch' | 'loaf' | 'sleep' | 'munch' | 'drink' | 'watch';
 
-const ALL_POSES: BagiraPose[] = ['sit', 'walk1', 'walk2', 'jump', 'stretch', 'loaf', 'sleep'];
+const BASE_POSES: BagiraPose[] = ['sit', 'walk1', 'walk2', 'jump', 'stretch', 'loaf', 'sleep'];
+const CHIBI_EXTRA_POSES: BagiraPose[] = ['drink', 'watch'];
+const preloadedStyles = new Set<PetStyle>();
+const PET_POS_KEY = 'kday-bagira-pos-v1';
 
 interface BagiraPetProps {
   /** Which Bagira artwork style to display (pixel or chibi) */
@@ -24,6 +30,8 @@ interface BagiraPetProps {
   isEmptyDay: boolean;
   /** True when there are unfinished carried tasks */
   hasLeftovers: boolean;
+  /** True while the user is actively typing in quick-add */
+  isTyping?: boolean;
 }
 
 interface DialogueLine {
@@ -34,35 +42,20 @@ interface DialogueLine {
 
 const DIALOGUES: DialogueLine[] = [
   { text: 'hi my name is bagira :3', action: 'sit', badge: '🧡' },
-  { text: 'hi my name is bagira! :)', action: 'sit', badge: '✨' },
   { text: 'prrr... you got this :)', action: 'loaf', badge: '🧡' },
   { text: 'one tiny step at a time :D', action: 'sit', badge: '✦' },
   { text: '*slow blink* ^_^', action: 'loaf', badge: '🧡' },
   { text: 'pet me again? :3', action: 'sit', badge: '🐾' },
-  { text: 'boop! hey there =^.^=', action: 'sit', badge: '✨' },
   { text: 'big stretch!! ^_^', action: 'stretch', badge: '✦' },
   { text: 'drink some water pls :D', action: 'sit', badge: '💧' },
-  { text: 'i believe in u! ^_^', action: 'sit', badge: '🧡' },
   { text: 'loaf mode activated :3', action: 'loaf', badge: '🍞' },
   { text: 'did u eat today? o_o', action: 'sit', badge: '🧡' },
   { text: 'nap break later? -_-', action: 'sleep', badge: 'z' },
-  { text: 'fluff level: maximum :3', action: 'loaf', badge: '✨' },
   { text: 'finish a task = snack pls :P', action: 'sit', badge: '🐟' },
-  { text: 'just vibing here =^.^=', action: 'loaf', badge: '✦' },
+  { text: 'drag me anywhere! :D', action: 'jump', badge: '🐾' },
   { text: 'don’t rush, u’re doing great :)', action: 'loaf', badge: '🧡' },
-  { text: 'tuna? maybe? jk... unless :P', action: 'sit', badge: '🐟' },
-  { text: 'orange eyes watching u o_o', action: 'sit', badge: '🧡' },
-  { text: 'soft paws, big jumps :D', action: 'stretch', badge: '🐾' },
-  { text: 'tick a task for a purr :D', action: 'sit', badge: '🐾' },
-  { text: 'u look nice today ;)', action: 'sit', badge: '🧡' },
-  { text: 'tiny break = happy brain ^_^', action: 'sleep', badge: '✨' },
-  { text: 'parkour cat incoming! :D', action: 'stretch', badge: '✦' },
   { text: 'zero guilt, fresh start :)', action: 'loaf', badge: '🧡' },
-  { text: 'purr engine warmed up :D', action: 'loaf', badge: '✨' },
   { text: 'head scratches pls ^_^', action: 'stretch', badge: '🧡' },
-  { text: 'cozy floor nap -_-', action: 'sleep', badge: 'z' },
-  { text: 'i own this screen now :3', action: 'loaf', badge: '👑' },
-  { text: 'doin a lil loaf ^_^', action: 'loaf', badge: '🍞' },
 ];
 
 const TREAT_EMOJIS = ['🐟', '🍣', '🍤', '🍗'];
@@ -82,25 +75,28 @@ const FEAST_LINES = [
   '100%!! best day ever ^_^',
 ];
 
-// Cozy perch spots across the whole 344x536 popover (jumps soar across the whole screen,
-// and landings favor open ledges/margins so calendar days and buttons stay easy to click!)
-const PERCH_SPOTS: Array<{ x: number; y: number }> = [
-  { x: 16, y: 83 }, // Bottom-left above quick add
-  { x: 50, y: 83 }, // Bottom-center above quick add
-  { x: 83, y: 83 }, // Bottom-right above quick add
-  { x: 12, y: 95 }, // Someday left ledge
-  { x: 86, y: 95 }, // Someday right ledge
-  { x: 87, y: 69 }, // Task list right margin
-  { x: 87, y: 50 }, // Divider right edge
-  { x: 13, y: 50 }, // Divider left edge
-  { x: 54, y: 50 }, // Center divider ledge
-  { x: 88, y: 24 }, // Calendar upper right edge
-  { x: 12, y: 24 }, // Calendar upper left edge
-  { x: 64, y: 11 }, // Top header open spot
-];
-
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+function loadSavedPos(): { x: number; y: number } {
+  try {
+    const raw = localStorage.getItem(PET_POS_KEY);
+    if (!raw) return { x: 84, y: 84 };
+    const parsed = JSON.parse(raw) as { x?: number; y?: number };
+    if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+      return { x: clamp(parsed.x, 10, 90), y: clamp(parsed.y, 12, 95) };
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return { x: 84, y: 84 };
+}
+
+function getBaseAction(isEmptyDay: boolean, hasLeftovers: boolean): BagiraAction {
+  if (isEmptyDay) return 'sleep';
+  if (hasLeftovers) return 'loaf';
+  return 'sit';
 }
 
 export function BagiraPet({
@@ -110,58 +106,67 @@ export function BagiraPet({
   allDonePulse,
   isEmptyDay,
   hasLeftovers,
+  isTyping = false,
 }: BagiraPetProps) {
-  const [action, setAction] = useState<BagiraAction>(isEmptyDay ? 'sleep' : 'sit');
-  const [walkFrame, setWalkFrame] = useState<'walk1' | 'walk2'>('walk1');
+  const baseAction = getBaseAction(isEmptyDay, hasLeftovers);
+  const [eventAction, setEventAction] = useState<BagiraAction | null>(null);
+  const [munchFrame, setMunchFrame] = useState<'sit' | 'loaf'>('sit');
   const [bubble, setBubble] = useState<string | null>(null);
   const [badge, setBadge] = useState<string | null>(null);
   const [badgeKey, setBadgeKey] = useState(0);
-  const [dustKey, setDustKey] = useState(0);
   const [treatsBurst, setTreatsBurst] = useState<Array<{ id: number; emoji: string; dx: number }>>([]);
-
-  // Full-screen position (percentage of popover width/height)
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 82, y: 83 });
-  // All side-profile sprites natively face RIGHT (facingRight=false mirrors horizontally)
-  const [facingRight, setFacingRight] = useState(false);
-
+  const [pos, setPos] = useState<{ x: number; y: number }>(loadSavedPos);
   const posRef = useRef(pos);
   posRef.current = pos;
+  const [dragging, setDragging] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    moved: boolean;
+  } | null>(null);
 
   const deckRef = useRef<number[]>([]);
   const tapCountRef = useRef(0);
-  const lastAutoActionRef = useRef<BagiraAction>('sit');
-  const busyRef = useRef(false);
-  const actionTimerRef = useRef<number | null>(null);
+  const eventTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const treatTimerRef = useRef<number | null>(null);
   const treatIdRef = useRef(0);
   const mountedRef = useRef(true);
   const prevCheckPulseRef = useRef(checkPulse);
   const prevAllDonePulseRef = useRef(allDonePulse);
 
-  // Preload all 7 real animation frames so pose changes are instant & flicker-free
   useEffect(() => {
-    ALL_POSES.forEach((p) => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (eventTimerRef.current) window.clearTimeout(eventTimerRef.current);
+      if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+      if (treatTimerRef.current) window.clearTimeout(treatTimerRef.current);
+    };
+  }, []);
+
+  // Preload active style sprites once per session
+  useEffect(() => {
+    if (style === 'buffer' || preloadedStyles.has(style)) return;
+    preloadedStyles.add(style);
+    const list = style === 'chibi' ? [...BASE_POSES, ...CHIBI_EXTRA_POSES] : BASE_POSES;
+    list.forEach((p) => {
       const img = new Image();
       img.src = `/bagira/${style}/${p}.png`;
     });
   }, [style]);
 
-  // Real alternating leg-stepping walk cycle (walk1 ↔ walk2)
+  // Subtle alternating chewing frame only during active munch event
   useEffect(() => {
-    if (action !== 'walk' && action !== 'munch') return;
+    if (eventAction !== 'munch') return;
     const id = window.setInterval(() => {
-      setWalkFrame((prev) => (prev === 'walk1' ? 'walk2' : 'walk1'));
-    }, action === 'munch' ? 200 : 175);
+      setMunchFrame((prev) => (prev === 'sit' ? 'loaf' : 'sit'));
+    }, 220);
     return () => window.clearInterval(id);
-  }, [action]);
-
-  const cancelMotion = () => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-  };
+  }, [eventAction]);
 
   const showBubble = (text: string, nextBadge: string, duration = 2600) => {
     if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
@@ -175,169 +180,31 @@ export function BagiraPet({
     }, duration);
   };
 
-  // True stepping walk to a target spot (alternates real walk1/walk2 frames!)
-  const startWalk = (tx: number, ty: number, onDone?: () => void) => {
-    cancelMotion();
-    const start = { ...posRef.current };
-    const dx = tx - start.x;
-    const dy = ty - start.y;
-    const dist = Math.hypot(dx, dy);
-    const durationMs = clamp(dist * 38, 1000, 3600);
-
-    setFacingRight(dx >= 0);
-    setAction('walk');
-    const t0 = performance.now();
-
-    const frame = (now: number) => {
+  const triggerEventAction = (next: BagiraAction, durationMs: number) => {
+    if (eventTimerRef.current) window.clearTimeout(eventTimerRef.current);
+    setEventAction(next);
+    eventTimerRef.current = window.setTimeout(() => {
       if (!mountedRef.current) return;
-      const t = Math.min(1, (now - t0) / durationMs);
-      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      setPos({ x: start.x + dx * ease, y: start.y + dy * ease });
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(frame);
-      } else {
-        rafRef.current = null;
-        setAction('sit');
-        onDone?.();
-      }
-    };
-    rafRef.current = requestAnimationFrame(frame);
+      setEventAction(null);
+    }, durationMs);
   };
-
-  // True parabolic arc leap using the real mid-air jumping cat sprite!
-  const startJump = (tx: number, ty: number, onDone?: () => void) => {
-    cancelMotion();
-    const start = { ...posRef.current };
-    const dx = tx - start.x;
-    const dy = ty - start.y;
-    const dist = Math.hypot(dx, dy);
-    const durationMs = clamp(500 + dist * 4.4, 540, 900);
-    const arcHeight = clamp(15 + dist * 0.28, 17, 36);
-
-    setFacingRight(dx >= 0);
-    setAction('jump');
-    const t0 = performance.now();
-
-    const frame = (now: number) => {
-      if (!mountedRef.current) return;
-      const t = Math.min(1, (now - t0) / durationMs);
-      const x = start.x + dx * t;
-      const linearY = start.y + dy * t;
-      const arc = 4 * arcHeight * t * (1 - t);
-      const y = clamp(linearY - arc, 7, 96);
-      setPos({ x, y });
-
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(frame);
-      } else {
-        rafRef.current = null;
-        setDustKey((k) => k + 1);
-        setAction('sit');
-        onDone?.();
-      }
-    };
-    rafRef.current = requestAnimationFrame(frame);
-  };
-
-  const pickPerch = (preferFar = false) => {
-    const cur = posRef.current;
-    const candidates = PERCH_SPOTS.filter((p) => {
-      const d = Math.hypot(p.x - cur.x, p.y - cur.y);
-      return preferFar ? d > 28 : d > 10;
-    });
-    const pool = candidates.length > 0 ? candidates : PERCH_SPOTS;
-    return pool[Math.floor(Math.random() * pool.length)];
-  };
-
-  // Autonomous realistic cat behavior cycle
-  useEffect(() => {
-    mountedRef.current = true;
-
-    const scheduleNext = (delayMs: number) => {
-      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
-      actionTimerRef.current = window.setTimeout(() => {
-        if (!mountedRef.current) return;
-        if (busyRef.current) {
-          scheduleNext(2200);
-          return;
-        }
-
-        const pool: BagiraAction[] = isEmptyDay
-          ? ['sleep', 'sleep', 'loaf', 'loaf', 'stretch', 'walk', 'jump']
-          : hasLeftovers
-            ? ['walk', 'jump', 'jump', 'loaf', 'stretch', 'sit', 'sleep']
-            : ['walk', 'walk', 'jump', 'jump', 'loaf', 'loaf', 'sleep', 'stretch', 'sit'];
-
-        const filtered = pool.filter((a) => a !== lastAutoActionRef.current);
-        const nextAction = filtered[Math.floor(Math.random() * filtered.length)] ?? 'walk';
-        lastAutoActionRef.current = nextAction;
-
-        if (nextAction === 'jump') {
-          const target = pickPerch(true);
-          startJump(target.x, target.y, () => {
-            if (Math.random() < 0.35) {
-              setAction('loaf');
-              scheduleNext(3800 + Math.random() * 2400);
-            } else {
-              scheduleNext(2000 + Math.random() * 2400);
-            }
-          });
-        } else if (nextAction === 'walk') {
-          const target = pickPerch(false);
-          startWalk(target.x, target.y, () => {
-            scheduleNext(1900 + Math.random() * 2500);
-          });
-        } else if (nextAction === 'loaf') {
-          setAction('loaf');
-          scheduleNext(4200 + Math.random() * 2800);
-        } else if (nextAction === 'sleep') {
-          setAction('sleep');
-          scheduleNext(4800 + Math.random() * 3200);
-        } else if (nextAction === 'stretch') {
-          setFacingRight(Math.random() < 0.5);
-          setAction('stretch');
-          scheduleNext(2800 + Math.random() * 1400);
-        } else {
-          setAction('sit');
-          scheduleNext(2200 + Math.random() * 1600);
-        }
-      }, delayMs);
-    };
-
-    scheduleNext(1500);
-
-    return () => {
-      mountedRef.current = false;
-      cancelMotion();
-      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
-      if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEmptyDay, hasLeftovers]);
 
   // Drop falling treats whenever a task is completed
-  const dropTreats = (count: number, line: string, duration = 2600) => {
-    cancelMotion();
-    busyRef.current = true;
+  const dropTreats = (count: number, line: string, duration = 2600, nextAction: BagiraAction = 'munch') => {
     const spawned = Array.from({ length: count }, (_, i) => ({
       id: ++treatIdRef.current,
       emoji: TREAT_EMOJIS[(treatIdRef.current + i) % TREAT_EMOJIS.length],
       dx: count === 1 ? 0 : (i - (count - 1) / 2) * 18,
     }));
     setTreatsBurst(spawned);
-    setAction('munch');
+    triggerEventAction(nextAction, duration);
     showBubble(line, count > 1 ? '✨' : '🧡', duration);
 
-    window.setTimeout(() => {
+    if (treatTimerRef.current) window.clearTimeout(treatTimerRef.current);
+    treatTimerRef.current = window.setTimeout(() => {
       if (!mountedRef.current) return;
       setTreatsBurst([]);
     }, 1250);
-
-    window.setTimeout(() => {
-      if (!mountedRef.current) return;
-      busyRef.current = false;
-      setAction(Math.random() < 0.5 ? 'loaf' : 'sit');
-    }, 1700);
   };
 
   useEffect(() => {
@@ -347,7 +214,7 @@ export function BagiraPet({
     }
     prevCheckPulseRef.current = checkPulse;
     const text = TREAT_LINES[Math.floor(Math.random() * TREAT_LINES.length)];
-    dropTreats(1, text, 2400);
+    dropTreats(1, text, 2400, 'munch');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkPulse]);
 
@@ -358,7 +225,7 @@ export function BagiraPet({
     }
     prevAllDonePulseRef.current = allDonePulse;
     const text = FEAST_LINES[Math.floor(Math.random() * FEAST_LINES.length)];
-    dropTreats(1, text, 3000);
+    dropTreats(3, text, 3000, 'jump');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allDonePulse]);
 
@@ -377,39 +244,86 @@ export function BagiraPet({
   };
 
   const handleTap = () => {
-    cancelMotion();
-    busyRef.current = true;
     const pick = pickNextDialogue();
-    setAction(pick.action);
+    triggerEventAction(pick.action, 2600);
     showBubble(pick.text, pick.badge, 2700);
-    window.setTimeout(() => {
-      if (!mountedRef.current) return;
-      busyRef.current = false;
-    }, 2200);
   };
 
-  // Resolve exact real sprite frame for the current action
-  const activePose: BagiraPose =
-    action === 'walk'
-      ? walkFrame
-      : action === 'jump'
-        ? 'jump'
-        : action === 'stretch'
-          ? 'stretch'
-          : action === 'loaf'
-            ? 'loaf'
-            : action === 'sleep'
-              ? 'sleep'
-              : action === 'munch'
-                ? walkFrame === 'walk1'
-                  ? 'sit'
-                  : 'loaf'
-                : 'sit';
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      moved: false,
+    };
+  };
 
-  // Only mirror directional side-profile poses (keep sit/loaf/sleep facing naturally)
-  const shouldMirror =
-    (activePose === 'walk1' || activePose === 'walk2' || activePose === 'jump' || activePose === 'stretch') &&
-    !facingRight;
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragStateRef.current;
+    const container = containerRef.current;
+    if (!drag || drag.pointerId !== e.pointerId || !container) return;
+
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true;
+    setDragging(true);
+
+    const rect = container.getBoundingClientRect();
+    const xPct = clamp(((e.clientX - rect.left) / rect.width) * 100, 10, 90);
+    const yPct = clamp(((e.clientY - rect.top) / rect.height) * 100, 12, 95);
+    setPos({ x: xPct, y: yPct });
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dragStateRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore if already released
+    }
+
+    if (drag.moved) {
+      setDragging(false);
+      try {
+        localStorage.setItem(PET_POS_KEY, JSON.stringify(posRef.current));
+      } catch {
+        // Ignore storage issues
+      }
+    } else {
+      handleTap();
+    }
+  };
+
+  const activeAction: BagiraAction = eventAction ?? (isTyping ? 'watch' : baseAction);
+  const rawPose: BagiraPose =
+    activeAction === 'jump'
+      ? 'jump'
+      : activeAction === 'stretch'
+        ? 'stretch'
+        : activeAction === 'loaf'
+          ? 'loaf'
+          : activeAction === 'sleep'
+            ? 'sleep'
+            : activeAction === 'drink'
+              ? 'drink'
+              : activeAction === 'watch'
+                ? 'watch'
+                : activeAction === 'munch'
+                  ? munchFrame
+                  : 'sit';
+  const activePose: BagiraPose =
+    style === 'pixel'
+      ? rawPose === 'drink'
+        ? 'loaf'
+        : rawPose === 'watch'
+          ? 'sit'
+          : rawPose
+      : rawPose;
 
   // Keep speech bubble smartly inside all 4 edges of the popover
   const bubbleSide =
@@ -417,7 +331,10 @@ export function BagiraPet({
   const bubbleVert = pos.y < 24 ? 'top-2' : 'bottom-6';
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden select-none">
+    <div
+      ref={containerRef}
+      className="pointer-events-none absolute inset-0 z-30 overflow-hidden select-none"
+    >
       <div
         className="pointer-events-none absolute"
         style={{
@@ -447,21 +364,17 @@ export function BagiraPet({
           </div>
         )}
 
-        {/* Landing dust puff */}
-        {dustKey > 0 && (
-          <span
-            key={`dust-${dustKey}`}
-            className="bagira-dust pointer-events-none absolute bottom-0.5 left-1/2 -translate-x-1/2 h-2 w-8 rounded-full bg-muted/35 blur-[2px]"
-          />
-        )}
-
-        {/* Interactive Bagira sprite button */}
+        {/* Interactive draggable Bagira button */}
         <button
           type="button"
-          onClick={handleTap}
-          title={`Bagira · ${treats} treat${treats === 1 ? '' : 's'} earned (tap me :3)`}
-          aria-label="Bagira the black Persian cat — tap to interact"
-          className="pointer-events-auto relative flex h-12 w-14 cursor-pointer items-end justify-center bg-transparent p-0 outline-none"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          title={`Bagira · ${treats} treat${treats === 1 ? '' : 's'} earned (tap or drag me :3)`}
+          aria-label="Bagira the black Persian cat — tap or drag to reposition"
+          className={`pointer-events-auto relative flex h-12 w-14 touch-none items-end justify-center bg-transparent p-0 outline-none ${
+            dragging ? 'cursor-grabbing' : 'cursor-grab'
+          }`}
         >
           {/* Floating badge */}
           {badge && (
@@ -473,26 +386,38 @@ export function BagiraPet({
             </span>
           )}
 
+          {/* Watching indicator while user is typing (visible in ALL styles!) */}
+          {!bubble && activeAction === 'watch' && (
+            <span className="bagira-float-mini pointer-events-none absolute -top-1 right-0 text-[11px] font-bold leading-none text-carry">
+              !
+            </span>
+          )}
+
           {/* Peaceful floating zZ when curled up asleep */}
-          {!bubble && action === 'sleep' && (
+          {!bubble && activeAction === 'sleep' && (
             <span className="bagira-zzz pointer-events-none absolute -top-1 right-0 text-[10px] font-semibold text-muted">
               zZ
             </span>
           )}
 
-          <div
-            style={{
-              transform: `scaleX(${shouldMirror ? -1 : 1})`,
-            }}
-          >
+          {style === 'buffer' ? (
+            <BagiraCanvas
+              pose={
+                (activeAction === 'munch' ? 'snack' : activeAction) as FloatingPoseName
+              }
+              size={58}
+            />
+          ) : (
             <img
               src={`/bagira/${style}/${activePose}.png`}
               alt={`Bagira (${style} ${activePose})`}
               draggable={false}
               className={`h-12 w-12 object-contain object-bottom ${
-                action === 'sit' || action === 'loaf' || action === 'sleep'
-                  ? 'bagira-breathe'
-                  : ''
+                activeAction === 'watch'
+                  ? 'bagira-bounce'
+                  : activeAction === 'sit' || activeAction === 'loaf' || activeAction === 'sleep'
+                    ? 'bagira-breathe'
+                    : ''
               }`}
               style={{
                 imageRendering: style === 'pixel' ? 'pixelated' : 'auto',
@@ -500,7 +425,7 @@ export function BagiraPet({
                   'drop-shadow(0 0 1px rgba(255,255,255,0.18)) drop-shadow(0 2px 3px rgba(0,0,0,0.22))',
               }}
             />
-          </div>
+          )}
         </button>
       </div>
     </div>

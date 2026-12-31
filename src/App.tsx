@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus } from 'lucide-react';
+import { ArrowUpCircle, ChevronLeft, ChevronRight, Plus, Settings as SettingsIcon, SmilePlus, X } from 'lucide-react';
+import { AiQuotaStrip } from './components/AiQuotaStrip';
+import { evaluateBatteryEvent } from './lib/petEvents';
 import { BagiraPet } from './components/BagiraPet';
 import { CarryForwardCard } from './components/CarryForwardCard';
 import { ConfettiBurst } from './components/ConfettiBurst';
@@ -25,9 +27,12 @@ import {
   loadAppData,
   loadCustomThemes,
   saveAppData,
+  syncFloatingPet,
+  triggerFloatingPet,
   updateTrayProgress,
 } from './lib/storage';
 import { BUILTIN_THEMES, applyThemeToDocument, resolveTheme } from './lib/themes';
+import { FALLBACK_APP_VERSION, checkForUpdates, getAppVersion, openExternalUrl, type UpdateInfo } from './lib/updater';
 import { DEFAULT_SETTINGS, type AppData, type Settings, type Task, type ThemeDefinition } from './types';
 
 function makeId(): string {
@@ -57,6 +62,15 @@ export default function App() {
   const [checkPulse, setCheckPulse] = useState(0);
   const [undoState, setUndoState] = useState<{ task: Task; index: number } | null>(null);
   const [confirmFutureTask, setConfirmFutureTask] = useState<Task | null>(null);
+  const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+  const typingTimerRef = useRef<number | null>(null);
+  const skipFirstSaveRef = useRef(true);
+  const latestDataRef = useRef(data);
+  latestDataRef.current = data;
+  const pendingSaveRef = useRef<number | null>(null);
   const undoTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -72,16 +86,58 @@ export default function App() {
   // Load persisted data & custom themes
   useEffect(() => {
     let active = true;
-    Promise.all([loadAppData(), loadCustomThemes()]).then(([loadedData, extras]) => {
-      if (!active) return;
-      setData(loadedData);
-      setCustomThemes(extras);
-      setLoaded(true);
-    });
+    Promise.all([loadAppData(), loadCustomThemes(), getAppVersion()]).then(
+      ([loadedData, extras, version]) => {
+        if (!active) return;
+        setData(loadedData);
+        setCustomThemes(extras);
+        setAppVersion(version);
+        setLoaded(true);
+      },
+    );
     return () => {
       active = false;
     };
   }, []);
+
+  // Keep desktop floating Bagira window synced with settings
+  useEffect(() => {
+    if (!loaded) return;
+    syncFloatingPet(
+      data.settings.floatingPetMode ?? 'events',
+      data.settings.petEnabled,
+      data.settings.petStyle,
+      data.settings.petMessageDurationSec ?? 4,
+    );
+  }, [
+    loaded,
+    data.settings.floatingPetMode,
+    data.settings.petEnabled,
+    data.settings.petStyle,
+    data.settings.petMessageDurationSec,
+  ]);
+
+  // Background check for updates (macOS, Windows, Android)
+  useEffect(() => {
+    if (!loaded || !(data.settings.autoCheckUpdates ?? true)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      checkForUpdates(controller.signal)
+        .then(({ update }) => {
+          if (update) {
+            setAvailableUpdate(update);
+            triggerFloatingPet(`k.day v${update.latestVersion} is out!`, 'jump', 6500);
+          }
+        })
+        .catch(() => {
+          // Silently ignore offline / rate-limit errors on background check
+        });
+    }, 4000);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [loaded, data.settings.autoCheckUpdates]);
 
   // Keep todayKey fresh if app stays open across midnight
   useEffect(() => {
@@ -92,10 +148,85 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Clean up undo toast timer on unmount
+  // Watch pose reacts whenever the user types in ANY input inside k.day (quick-add, edit, Someday)
+  useEffect(() => {
+    const onInput = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) {
+        return;
+      }
+      if (target.type === 'checkbox' || target.type === 'range' || target.type === 'time') {
+        return;
+      }
+      setIsTyping(true);
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = window.setTimeout(() => setIsTyping(false), 1600);
+    };
+    document.addEventListener('input', onInput, true);
+    return () => document.removeEventListener('input', onInput, true);
+  }, []);
+
+  // Clean up undo/typing timers on unmount
   useEffect(() => {
     return () => {
       if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+    };
+  }, []);
+
+  // Battery events: full (100% charging) and power saving (<= 20% discharging)
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      getBattery?: () => Promise<{
+        level: number;
+        charging: boolean;
+        addEventListener: (name: string, fn: () => void) => void;
+        removeEventListener: (name: string, fn: () => void) => void;
+      }>;
+    };
+    if (typeof nav.getBattery !== 'function') return;
+
+    let battery: {
+      level: number;
+      charging: boolean;
+      addEventListener: (name: string, fn: () => void) => void;
+      removeEventListener: (name: string, fn: () => void) => void;
+    } | null = null;
+    let prevLevel: number | null = null;
+    let prevCharging: boolean | null = null;
+
+    const handleBatteryChange = () => {
+      if (!battery) return;
+      const reaction = evaluateBatteryEvent(
+        prevLevel,
+        prevCharging,
+        battery.level,
+        battery.charging,
+      );
+      prevLevel = battery.level;
+      prevCharging = battery.charging;
+      if (reaction) {
+        triggerFloatingPet(reaction.message, reaction.pose, reaction.durationMs);
+      }
+    };
+
+    nav
+      .getBattery()
+      .then((b) => {
+        battery = b;
+        prevLevel = b.level;
+        prevCharging = b.charging;
+        b.addEventListener('levelchange', handleBatteryChange);
+        b.addEventListener('chargingchange', handleBatteryChange);
+      })
+      .catch(() => {
+        // Unsupported or blocked
+      });
+
+    return () => {
+      if (!battery) return;
+      battery.removeEventListener('levelchange', handleBatteryChange);
+      battery.removeEventListener('chargingchange', handleBatteryChange);
     };
   }, []);
 
@@ -112,11 +243,46 @@ export default function App() {
     return () => mq.removeEventListener('change', apply);
   }, [allThemes, data.settings.themeId, data.settings.autoSystemTheme]);
 
-  // Persist changes
+  // Persist changes (skip unchanged initial load, debounce rapid writes, flush on hide/unload)
   useEffect(() => {
     if (!loaded) return;
-    saveAppData(data);
+    if (skipFirstSaveRef.current) {
+      skipFirstSaveRef.current = false;
+      return;
+    }
+    if (pendingSaveRef.current !== null) {
+      window.clearTimeout(pendingSaveRef.current);
+    }
+    pendingSaveRef.current = window.setTimeout(() => {
+      pendingSaveRef.current = null;
+      saveAppData(data);
+    }, 250);
+    return () => {
+      if (pendingSaveRef.current !== null) {
+        window.clearTimeout(pendingSaveRef.current);
+        pendingSaveRef.current = null;
+      }
+    };
   }, [data, loaded]);
+
+  useEffect(() => {
+    const flushPendingSave = () => {
+      if (pendingSaveRef.current !== null) {
+        window.clearTimeout(pendingSaveRef.current);
+        pendingSaveRef.current = null;
+        saveAppData(latestDataRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    };
+    window.addEventListener('beforeunload', flushPendingSave);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flushPendingSave);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // Escape closes modal, sticker picker, popover, or returns from settings
   useEffect(() => {
@@ -175,9 +341,18 @@ export default function App() {
     [data.tasks, todayKey],
   );
 
-  const selectedDone = selectedTasks.filter((t) => t.completed).length;
-  const selectedCarried = selectedTasks.filter((t) => !t.completed && t.carryCount > 0).length;
-  const parsedPreview = draft.trim() ? parseTaskInput(draft, selectedDate) : null;
+  const selectedDone = useMemo(
+    () => selectedTasks.filter((t) => t.completed).length,
+    [selectedTasks],
+  );
+  const selectedCarried = useMemo(
+    () => selectedTasks.filter((t) => !t.completed && t.carryCount > 0).length,
+    [selectedTasks],
+  );
+  const parsedPreview = useMemo(
+    () => (draft.trim() ? parseTaskInput(draft, selectedDate) : null),
+    [draft, selectedDate],
+  );
 
   const updateSettings = (patch: Partial<Settings>) => {
     setData((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -271,9 +446,11 @@ export default function App() {
       if (allCleared && target.date === todayKey) {
         setConfettiKey((k) => k + 1);
         if (data.settings.soundEnabled) playAllDoneSound();
+        triggerFloatingPet('all done today! tuna time :D', 'celebrate', 6000);
       } else {
         setCheckPulse((k) => k + 1);
         if (data.settings.soundEnabled) playCheckSound();
+        triggerFloatingPet('nom nom! +1 treat :3', 'snack', 3800);
       }
     }
   };
@@ -380,8 +557,12 @@ export default function App() {
 
   const importData = (imported: AppData) => {
     const mergedSettings = { ...DEFAULT_SETTINGS, ...(imported.settings ?? {}) };
-    if (mergedSettings.petStyle !== 'pixel' && mergedSettings.petStyle !== 'chibi') {
-      mergedSettings.petStyle = 'chibi';
+    if (
+      mergedSettings.petStyle !== 'pixel' &&
+      mergedSettings.petStyle !== 'chibi' &&
+      mergedSettings.petStyle !== 'buffer'
+    ) {
+      mergedSettings.petStyle = 'buffer';
     }
     setData({
       tasks: imported.tasks,
@@ -418,10 +599,14 @@ export default function App() {
     setViewMonth(d.getMonth());
   };
 
-  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  });
+  const monthLabel = useMemo(
+    () =>
+      new Date(viewYear, viewMonth, 1).toLocaleDateString(undefined, {
+        month: 'long',
+        year: 'numeric',
+      }),
+    [viewYear, viewMonth],
+  );
 
   const reloadCustomThemes = async () => {
     const extras = await loadCustomThemes();
@@ -495,6 +680,7 @@ export default function App() {
           allDonePulse={confettiKey}
           isEmptyDay={selectedTasks.length === 0}
           hasLeftovers={selectedDate === todayKey && leftovers.length > 0}
+          isTyping={isTyping}
         />
       )}
 
@@ -504,6 +690,12 @@ export default function App() {
           themes={allThemes}
           treats={data.petTreats ?? 0}
           data={data}
+          appVersion={appVersion}
+          availableUpdate={availableUpdate}
+          onUpdateFound={(info) => {
+            setAvailableUpdate(info);
+            if (info) setUpdateBannerDismissed(false);
+          }}
           onChange={updateSettings}
           onImportData={importData}
           onReloadThemes={reloadCustomThemes}
@@ -511,6 +703,33 @@ export default function App() {
         />
       ) : (
         <>
+          {/* Update available banner */}
+          {availableUpdate && !updateBannerDismissed && (
+            <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-lg border border-accent/35 bg-accent-soft px-2.5 py-1.5 text-[11px]">
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium text-accent">
+                <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">v{availableUpdate.latestVersion} available</span>
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openExternalUrl(availableUpdate.downloadUrl)}
+                  className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-fg transition hover:opacity-90"
+                >
+                  Update
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpdateBannerDismissed(true)}
+                  aria-label="Dismiss update notification"
+                  className="rounded p-0.5 text-muted transition hover:text-text"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Header */}
           <header className="flex items-center justify-between px-3 pb-1.5 pt-2.5">
             <div className="flex items-center gap-1">
@@ -576,6 +795,9 @@ export default function App() {
           />
 
           <div className="mx-3 mb-2 h-px bg-border" />
+
+          {/* Ultra-minimal live AI quota strip (only visible when an active tool has limits) */}
+          <AiQuotaStrip />
 
           {/* Carry-Forward Banner */}
           {selectedDate === todayKey && (
@@ -672,7 +894,12 @@ export default function App() {
                 <input
                   ref={inputRef}
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => {
+                    setDraft(e.target.value);
+                    setIsTyping(e.target.value.length > 0);
+                    if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+                    typingTimerRef.current = window.setTimeout(() => setIsTyping(false), 1400);
+                  }}
                   placeholder='Add task... ("gym fri 7pm")'
                   className="w-full bg-transparent text-[12px] text-text placeholder:text-muted outline-none"
                 />

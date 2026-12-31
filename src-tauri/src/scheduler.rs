@@ -1,8 +1,9 @@
-use crate::store;
+use crate::show_floating_pet;
+use crate::store::AppState;
 use chrono::Local;
 use std::collections::HashSet;
-use std::time::Duration;
-use tauri::AppHandle;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 /// Spawns a lightweight background loop that fires:
@@ -13,6 +14,8 @@ pub fn start_scheduler(app: AppHandle) {
     std::thread::spawn(move || {
         let mut fired: HashSet<String> = HashSet::new();
         let mut last_date = String::new();
+        let mut last_hydration = Instant::now();
+        let mut last_eye_care = Instant::now();
 
         loop {
             let now = Local::now();
@@ -24,7 +27,12 @@ pub fn start_scheduler(app: AppHandle) {
                 last_date = date_key.clone();
             }
 
-            let data = store::read_data(&app);
+            let data = app
+                .state::<AppState>()
+                .data
+                .lock()
+                .map(|d| d.clone())
+                .unwrap_or_default();
             let today_open: Vec<_> = data
                 .tasks
                 .iter()
@@ -53,6 +61,19 @@ pub fn start_scheduler(app: AppHandle) {
                     .title("k.day — Your to-do for today")
                     .body(body)
                     .show();
+                if count == 0 {
+                    show_floating_pet(&app, "clear skies today! nap time -_-", "sleep", 6500);
+                } else {
+                    show_floating_pet(
+                        &app,
+                        &format!(
+                            "{count} task{} today :3",
+                            if count == 1 { "" } else { "s" }
+                        ),
+                        "sit",
+                        6500,
+                    );
+                }
             }
 
             // Evening sweep nudge
@@ -72,6 +93,15 @@ pub fn start_scheduler(app: AppHandle) {
                     .title("k.day — Evening sweep")
                     .body(body)
                     .show();
+                show_floating_pet(
+                    &app,
+                    &format!(
+                        "{count} task{} left — sweep? :3",
+                        if count == 1 { "" } else { "s" }
+                    ),
+                    "loaf",
+                    6500,
+                );
             }
 
             // Per-task timed reminders
@@ -85,6 +115,37 @@ pub fn start_scheduler(app: AppHandle) {
                         .title("k.day reminder")
                         .body(&task.title)
                         .show();
+                    show_floating_pet(&app, &format!("reminder: {}", task.title), "jump", 7500);
+                }
+            }
+
+            // Hydration reminder
+            if data.settings.hydration_enabled {
+                let mins = data.settings.hydration_interval_min.clamp(5, 360) as u64;
+                if last_hydration.elapsed() >= Duration::from_secs(mins * 60) {
+                    last_hydration = Instant::now();
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title("k.day — Hydration")
+                        .body("Time for a sip of water!")
+                        .show();
+                    show_floating_pet(&app, "sip some water pls :3", "drink", 6500);
+                }
+            }
+
+            // Eye care reminder (20-20-20 rule)
+            if data.settings.eye_care_enabled {
+                let mins = data.settings.eye_care_interval_min.clamp(5, 240) as u64;
+                if last_eye_care.elapsed() >= Duration::from_secs(mins * 60) {
+                    last_eye_care = Instant::now();
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title("k.day — Eye break")
+                        .body("Look 20ft away from your screen for 20 seconds.")
+                        .show();
+                    show_floating_pet(&app, "look away 20s — rest ur eyes ^_^", "glasses", 6500);
                 }
             }
 
