@@ -18,53 +18,8 @@ const PREVIEW_TOOLS: AiToolStatus[] = [
     name: 'Claude Code',
     detected: true,
     signedIn: true,
-    statusLabel: 'Preview',
-    detail: 'Run desktop app to scan ~/.claude',
-    lastActiveMs: null,
-  },
-  {
-    id: 'codex',
-    name: 'Codex',
-    detected: false,
-    signedIn: false,
-    statusLabel: 'Preview',
-    detail: 'Run desktop app to scan ~/.codex',
-    lastActiveMs: null,
-  },
-  {
-    id: 'cursor',
-    name: 'Cursor',
-    detected: false,
-    signedIn: false,
-    statusLabel: 'Preview',
-    detail: 'Run desktop app to scan Cursor data',
-    lastActiveMs: null,
-  },
-  {
-    id: 'antigravity',
-    name: 'Antigravity',
-    detected: false,
-    signedIn: false,
-    statusLabel: 'Preview',
-    detail: 'Run desktop app to scan ~/.gemini/antigravity',
-    lastActiveMs: null,
-  },
-  {
-    id: 'gemini',
-    name: 'Gemini CLI',
-    detected: false,
-    signedIn: false,
-    statusLabel: 'Preview',
-    detail: 'Run desktop app to scan ~/.gemini',
-    lastActiveMs: null,
-  },
-  {
-    id: 'glm',
-    name: 'Z.ai GLM',
-    detected: false,
-    signedIn: false,
-    statusLabel: 'Preview',
-    detail: 'Checks ZAI_API_KEY / OpenCode auth.json',
+    statusLabel: 'Connected',
+    detail: '2h ago',
     lastActiveMs: null,
   },
 ];
@@ -72,10 +27,10 @@ const PREVIEW_TOOLS: AiToolStatus[] = [
 function formatRelativeTime(ms: number | null): string | null {
   if (!ms) return null;
   const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  if (diffSec < 60) return 'just now';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-  return `${Math.floor(diffSec / 86400)}d ago`;
+  if (diffSec < 60) return 'now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  return `${Math.floor(diffSec / 86400)}d`;
 }
 
 export function AiToolsView({ onBack }: { onBack: () => void }) {
@@ -91,9 +46,14 @@ export function AiToolsView({ onBack }: { onBack: () => void }) {
       }
       const { invoke } = await import('@tauri-apps/api/core');
       const items = await invoke<AiToolStatus[]>('get_ai_tools_status');
-      setTools(items);
+      // Only show tools actually detected/used on this machine (like Muelle)
+      setTools(
+        items
+          .filter((t) => t.detected)
+          .sort((a, b) => (b.lastActiveMs ?? 0) - (a.lastActiveMs ?? 0)),
+      );
     } catch {
-      setTools(PREVIEW_TOOLS);
+      setTools([]);
     } finally {
       setLoading(false);
     }
@@ -102,8 +62,6 @@ export function AiToolsView({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
-
-  const detectedCount = tools.filter((t) => t.detected).length;
 
   return (
     <div className="animate-k-fade-up flex h-full flex-col">
@@ -127,66 +85,55 @@ export function AiToolsView({ onBack }: { onBack: () => void }) {
           type="button"
           onClick={refresh}
           disabled={loading}
-          aria-label="Refresh AI tool status"
+          aria-label="Refresh AI tools"
           className="rounded-lg p-1 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
-      <div className="k-scroll flex-1 space-y-2 overflow-y-auto px-3 py-3">
-        <p className="text-[11px] leading-relaxed text-muted">
-          Local-first status for {detectedCount}/{tools.length} detected coding tools. Tokens and
-          API keys are never read out or sent anywhere.
-        </p>
-
-        {tools.map((tool) => {
-          const lastActive = formatRelativeTime(tool.lastActiveMs);
-          return (
-            <div
-              key={tool.id}
-              className="rounded-xl border border-border bg-surface px-2.5 py-2"
-            >
-              <div className="flex items-center justify-between gap-2">
+      <div className="k-scroll flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+        {!loading && tools.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center text-[11.5px] text-muted">
+            No active AI tools detected
+          </div>
+        ) : (
+          tools.map((tool) => {
+            const lastActive = formatRelativeTime(tool.lastActiveMs);
+            return (
+              <div
+                key={tool.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-2.5 py-2"
+              >
                 <div className="flex min-w-0 items-center gap-2">
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
-                      tool.signedIn
-                        ? 'bg-done'
-                        : tool.detected
-                          ? 'bg-carry'
-                          : 'bg-muted/40'
+                      tool.signedIn ? 'bg-done' : 'bg-carry'
                     }`}
                   />
                   <span className="truncate text-[12px] font-medium text-text">
                     {tool.name}
                   </span>
                 </div>
-                <span
-                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
-                    tool.signedIn
-                      ? 'bg-done/15 text-done'
-                      : tool.detected
-                        ? 'bg-carry/15 text-carry'
-                        : 'bg-surface-2 text-muted'
-                  }`}
-                >
-                  {tool.statusLabel}
-                </span>
-              </div>
 
-              <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-muted">
-                <span className="truncate">{tool.detail}</span>
-                {lastActive && <span className="shrink-0">{lastActive}</span>}
+                <div className="flex shrink-0 items-center gap-2">
+                  {lastActive && (
+                    <span className="text-[10.5px] text-muted">{lastActive}</span>
+                  )}
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                      tool.signedIn
+                        ? 'bg-done/15 text-done'
+                        : 'bg-carry/15 text-carry'
+                    }`}
+                  >
+                    {tool.statusLabel}
+                  </span>
+                </div>
               </div>
-            </div>
-          );
-        })}
-
-        <p className="pt-1 text-[10px] leading-relaxed text-muted/80">
-          Note: Exact live quota percentages are only shown when a provider exposes local,
-          non-secret usage metadata.
-        </p>
+            );
+          })
+        )}
       </div>
     </div>
   );
