@@ -12,6 +12,7 @@ No Dock icon. No accounts. No cloud. Just your day tucked quietly at the top (ma
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-2563eb?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/Tauri-v2-24C8D8?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
   <img src="https://img.shields.io/badge/Rust-backend-CE422B?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6366f1?style=flat-square" alt="MIT License" /></a>
   <a href="https://github.com/Khuxhy/K.day/stargazers"><img src="https://img.shields.io/github/stars/Khuxhy/K.day?style=flat-square&color=f59e0b" alt="GitHub stars" /></a>
 </p>
 
