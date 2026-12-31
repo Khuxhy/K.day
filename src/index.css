@@ -271,3 +271,39 @@ textarea {
 .bagira-float-mini { animation: bagira-float-mini-anim 1.6s ease-in-out infinite; }
 .bagira-bubble { animation: bagira-bubble-anim 1.4s ease-out infinite; }
 .bagira-bubble-delay { animation: bagira-bubble-anim 1.4s ease-out 0.7s infinite; }
+
+/* Distinct alive CSS animations for each pose (no extra image files!) */
+@keyframes bagira-coding-tap {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-1.5px) rotate(-0.8deg); }
+  50% { transform: translateY(0) rotate(0.4deg); }
+  75% { transform: translateY(-1px) rotate(0.8deg); }
+}
+
+@keyframes bagira-drowsy {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(1.5px) scaleY(0.95); }
+}
+
+@keyframes bagira-charge-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(250, 204, 21, 0.35)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38)); }
+  50% { filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.75)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38)); }
+}
+
+@keyframes bagira-movie-glow {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(125, 211, 252, 0.25)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38)); }
+  35% { filter: drop-shadow(0 0 7px rgba(192, 132, 252, 0.5)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38)); }
+  70% { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.38)); }
+}
+
+@keyframes bagira-nod {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  40% { transform: rotate(-1.5deg) translateY(-1px); }
+  70% { transform: rotate(1deg) translateY(0.5px); }
+}
+
+.bagira-anim-coding { animation: bagira-coding-tap 0.9s ease-in-out infinite; }
+.bagira-anim-drowsy { animation: bagira-drowsy 2.8s ease-in-out infinite; }
+.bagira-anim-charge { animation: bagira-charge-glow 1.3s ease-in-out infinite, bagira-bounce-anim 1.3s ease-in-out infinite; }
+.bagira-anim-movie { animation: bagira-movie-glow 2.4s ease-in-out infinite; }
+.bagira-anim-meeting { animation: bagira-nod 2.2s ease-in-out infinite; }

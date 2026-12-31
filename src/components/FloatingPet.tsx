@@ -265,9 +265,19 @@ export function FloatingPet() {
   const isPixelArt = spriteSrc.includes('/pixel/');
   const accent = poseAccentBadge(activePose);
   const animClass =
-    activePose === 'celebrate' || activePose === 'jump'
-      ? 'bagira-bounce'
-      : 'bagira-breathe';
+    activePose === 'coding'
+      ? 'bagira-anim-coding'
+      : activePose === 'meeting'
+        ? 'bagira-anim-meeting'
+        : activePose === 'entertainment'
+          ? 'bagira-anim-movie'
+          : activePose === 'charge'
+            ? 'bagira-anim-charge'
+            : activePose === 'lowbat'
+              ? 'bagira-anim-drowsy'
+              : activePose === 'celebrate' || activePose === 'jump'
+                ? 'bagira-bounce'
+                : 'bagira-breathe';
 
   return (
     <div className="flex h-full w-full items-end justify-end bg-transparent p-2 select-none">
@@ -291,6 +301,13 @@ export function FloatingPet() {
           title="Click to open k.day · Drag to move"
           className="relative flex h-16 w-16 shrink-0 cursor-grab items-end justify-center bg-transparent p-0 outline-none active:cursor-grabbing"
         >
+          {/* Live context overlay indicators (pure CSS, zero extra image files) */}
+          {activePose === 'meeting' && (
+            <span className="bagira-pulse pointer-events-none absolute right-0.5 top-1 h-2 w-2 rounded-full bg-done shadow-[0_0_6px_rgba(74,222,128,0.9)]" />
+          )}
+          {activePose === 'lowbat' && (
+            <span className="bagira-pulse pointer-events-none absolute right-0.5 top-1 h-2 w-2 rounded-full bg-danger shadow-[0_0_6px_rgba(248,113,113,0.9)]" />
+          )}
           {accent && (
             <span
               className={`pointer-events-none absolute -top-0.5 right-0 text-[11px] font-semibold leading-none ${
@@ -308,7 +325,9 @@ export function FloatingPet() {
             style={{
               imageRendering: isPixelArt ? 'pixelated' : 'auto',
               filter:
-                'drop-shadow(0 0 1px rgba(255,255,255,0.2)) drop-shadow(0 3px 6px rgba(0,0,0,0.38))',
+                activePose === 'charge' || activePose === 'entertainment'
+                  ? undefined
+                  : 'drop-shadow(0 0 1px rgba(255,255,255,0.2)) drop-shadow(0 3px 6px rgba(0,0,0,0.38))',
             }}
           />
         </button>
